@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, notInArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { SEED_DATA_SOURCES } from "./data/sources";
 import { STARTUPS_FINTECH_SAAS } from "./data/startups-fintech-saas";
@@ -168,6 +168,13 @@ export async function runCuratedSeed() {
       };
     })
   );
+
+  const seedSlugs = ALL_SEED_STARTUPS.map((s) => s.slug);
+  if (seedSlugs.length > 0) {
+    await db
+      .delete(schema.startups)
+      .where(notInArray(schema.startups.slug, seedSlugs));
+  }
 
   return {
     startupsUpserted: startupRows.length,
