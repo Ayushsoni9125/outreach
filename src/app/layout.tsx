@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
@@ -41,6 +42,7 @@ export default function RootLayout({
     >
       <body className="min-h-screen bg-canvas text-ink antialiased selection:bg-accent-soft selection:text-accent">
         {children}
+        <Analytics />
       </body>
     </html>
   );
