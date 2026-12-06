@@ -147,7 +147,7 @@ export function EmailDraftPanel({
         setNotice(data.warning);
       } else {
         setNotice(
-          `Draft generated via ${data.draft.aiProvider} (${data.draft.aiModel}).`
+          "Draft generated from your verified profile and startup overlap."
         );
       }
     } catch {
@@ -547,7 +547,7 @@ export function EmailDraftPanel({
                     >
                       <span className="text-ink">
                         {ev.status === "sent"
-                          ? `Delivered to test inbox (${ev.providerMessageId ?? "Resend"})`
+                          ? "Delivered to your verified test inbox"
                           : ev.errorMessage || "Delivery failed"}
                       </span>
                       <div className="flex items-center gap-2">

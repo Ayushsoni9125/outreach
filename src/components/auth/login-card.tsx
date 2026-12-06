@@ -141,7 +141,7 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
       <div className="mb-6">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-accent-soft px-2.5 py-0.5 text-xs font-medium text-accent-ink">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-          Supabase Auth &amp; Private RLS
+          Private &amp; Encrypted Workspace
         </span>
         <h1 className="mt-4 font-serif text-3xl font-medium tracking-tight text-ink">
           {mode === "signin" ? "Sign in to Outreach" : "Create your account"}
@@ -322,8 +322,7 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
           />
           {mode === "register" ? (
             <p id="auth-password-help" className="text-[11px] text-ink-muted">
-              At least 8 characters. Passwords are hashed and managed securely
-              by Supabase Auth.
+              At least 8 characters. Passwords are encrypted and managed securely.
             </p>
           ) : null}
         </div>

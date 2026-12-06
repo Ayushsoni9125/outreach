@@ -256,9 +256,8 @@ export default async function LandingPage() {
                   1. Parse &amp; Verify Profile
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-                  Upload a PDF resume privately to Supabase Storage, extract
-                  structured skills and experience, and edit every field before
-                  saving.
+                  Upload a PDF resume privately, extract structured skills and
+                  experience, and edit every field before saving.
                 </p>
               </div>
 
@@ -296,8 +295,8 @@ export default async function LandingPage() {
                   4. Safe Test &amp; Track
                 </h3>
                 <p className="mt-2 text-xs leading-relaxed text-ink-muted">
-                  Send test emails exclusively to your verified test inbox via
-                  Resend, manage statuses, and set follow-up reminders.
+                  Send test emails exclusively to your verified test inbox,
+                  manage statuses, and set follow-up reminders.
                 </p>
               </div>
             </div>
@@ -335,12 +334,11 @@ export default async function LandingPage() {
               <div className="rounded-xl border border-border bg-surface p-6">
                 <Lock className="h-5 w-5 text-accent" aria-hidden="true" />
                 <h3 className="mt-3 text-base font-semibold text-ink">
-                  Private Resumes &amp; Row-Level Security
+                  Private Resumes &amp; Account Isolation
                 </h3>
                 <p className="mt-2 text-sm leading-relaxed text-ink-muted">
-                  Resumes reside in a private Supabase bucket and all user
-                  tables enforce PostgreSQL Row Level Security scoped to your
-                  authenticated ID.
+                  Resumes and personal outreach records are stored privately and
+                  strictly scoped to your authenticated account.
                 </p>
               </div>
             </div>

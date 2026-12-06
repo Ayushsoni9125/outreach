@@ -108,7 +108,7 @@ export function ResumeUploadPanel({
         setExtraction(data.extraction);
         setDraftData(data.extraction.extractedData);
         setStatusMessage(
-          `Extracted structured details using ${data.extraction.provider} (${data.extraction.model}). Please review and edit before applying.`
+          "Extracted structured details from your resume. Please review and edit before applying."
         );
       }
     } catch {
@@ -197,8 +197,8 @@ export function ResumeUploadPanel({
               Resume Upload &amp; AI Review
             </CardTitle>
             <CardDescription>
-              Upload a PDF resume (max 5 MB). Files are stored privately in
-              Supabase Storage and parsed strictly without fabricating details.
+              Upload a PDF resume (max 5 MB). Files are stored privately and
+              parsed strictly without fabricating details.
             </CardDescription>
           </div>
           <Badge variant="neutral">Private Storage</Badge>
@@ -272,9 +272,7 @@ export function ResumeUploadPanel({
                   Review Extracted Resume Data
                 </h3>
               </div>
-              <Badge variant="accent">
-                {extraction.provider} &middot; {extraction.model}
-              </Badge>
+              <Badge variant="accent">Ready for Review</Badge>
             </div>
 
             <div className="grid gap-4 sm:grid-cols-2">

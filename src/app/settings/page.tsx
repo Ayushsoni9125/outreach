@@ -47,7 +47,7 @@ export default async function SettingsPage() {
                 Account &amp; Privacy
               </CardTitle>
               <CardDescription>
-                Authenticated via Supabase Auth (Google OAuth).
+                Authenticated session with private account isolation.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
@@ -56,14 +56,14 @@ export default async function SettingsPage() {
                 <span className="font-medium text-ink">{appUser.email}</span>
               </div>
               <div className="flex items-center justify-between border-b border-border pb-2.5">
-                <span className="text-ink-muted">Database Row Level Security</span>
+                <span className="text-ink-muted">Account Data Isolation</span>
                 <Badge variant="accent">Enabled</Badge>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-ink-muted">Resume Storage Bucket</span>
+                <span className="text-ink-muted">Resume Storage</span>
                 <Badge variant="neutral">
                   <Lock className="h-3 w-3" aria-hidden="true" />
-                  Private ({env.SUPABASE_STORAGE_BUCKET})
+                  Private
                 </Badge>
               </div>
               <div className="pt-2">
@@ -84,7 +84,7 @@ export default async function SettingsPage() {
                 Test-Only Email Policy
               </CardTitle>
               <CardDescription>
-                Enforced server-side inside the Resend delivery service.
+                Enforced server-side for every outbound test request.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
@@ -110,24 +110,20 @@ export default async function SettingsPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-accent" aria-hidden="true" />
-                AI Provider Routing
+                Personalization &amp; Parsing
               </CardTitle>
               <CardDescription>
-                Abstracted inference layer for resume parsing &amp; email drafts.
+                Truthfulness safeguards for resume parsing &amp; email drafts.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
               <div className="flex items-center justify-between border-b border-border pb-2.5">
-                <span className="text-ink-muted">Active provider</span>
-                <Badge variant="neutral">{env.AI_PROVIDER}</Badge>
+                <span className="text-ink-muted">Drafting mode</span>
+                <Badge variant="accent">Evidence-Grounded</Badge>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-ink-muted">Active model</span>
-                <span className="font-mono text-xs text-ink">
-                  {env.AI_PROVIDER === "cloudflare"
-                    ? "@cf/meta/llama-3.2-3b-instruct"
-                    : env.OLLAMA_MODEL}
-                </span>
+                <span className="text-ink-muted">Resume review</span>
+                <Badge variant="neutral">User-Approved Only</Badge>
               </div>
             </CardContent>
           </Card>
