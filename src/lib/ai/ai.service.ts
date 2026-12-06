@@ -39,6 +39,47 @@ export function getConfiguredAiProvider(): AiProvider {
   return new OllamaProvider(env.OLLAMA_URL, env.OLLAMA_MODEL);
 }
 
+function repairTruncatedJson(input: string): string {
+  // Remove trailing commas before closing brackets/braces
+  let s = input.replace(/,\s*([}\]])/g, "$1").trim();
+
+  // Track open braces/brackets outside of string literals
+  const stack: string[] = [];
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (inString) continue;
+    if (ch === "{") stack.push("}");
+    else if (ch === "[") stack.push("]");
+    else if (ch === "}" || ch === "]") {
+      if (stack.length > 0 && stack[stack.length - 1] === ch) {
+        stack.pop();
+      }
+    }
+  }
+
+  if (inString) s += '"';
+  // Remove trailing comma after closing any truncated string
+  s = s.replace(/,\s*$/, "");
+  while (stack.length > 0) {
+    s += stack.pop();
+  }
+  return s.replace(/,\s*([}\]])/g, "$1");
+}
+
 export function extractJsonObject(rawText: string): unknown {
   const trimmed = rawText.trim();
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -48,11 +89,17 @@ export function extractJsonObject(rawText: string): unknown {
     try {
       return JSON.parse(input);
     } catch {
-      // Repair unescaped newlines/tabs inside JSON string literals produced by small 3B models
-      const repaired = input.replace(/"(?:\\.|[^"\\])*"/g, (match) =>
-        match.replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t")
-      );
-      return JSON.parse(repaired);
+      // Repair unescaped newlines/tabs inside JSON string literals and trailing commas
+      const repaired = input
+        .replace(/"(?:\\.|[^"\\])*"/g, (match) =>
+          match.replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t")
+        )
+        .replace(/,\s*([}\]])/g, "$1");
+      try {
+        return JSON.parse(repaired);
+      } catch {
+        return JSON.parse(repairTruncatedJson(repaired));
+      }
     }
   };
 
@@ -61,12 +108,70 @@ export function extractJsonObject(rawText: string): unknown {
   } catch {
     const firstBrace = candidate.indexOf("{");
     const lastBrace = candidate.lastIndexOf("}");
-    if (firstBrace !== -1 && lastBrace > firstBrace) {
-      const sliced = candidate.slice(firstBrace, lastBrace + 1);
+    if (firstBrace !== -1) {
+      const sliced =
+        lastBrace > firstBrace
+          ? candidate.slice(firstBrace, lastBrace + 1)
+          : candidate.slice(firstBrace);
       return tryParse(sliced);
     }
     throw new Error("Model output did not contain a valid JSON object.");
   }
+}
+
+const KNOWN_SKILLS = [
+  "TypeScript", "JavaScript", "Python", "Go", "Java", "C++", "Rust", "SQL",
+  "React", "Next.js", "Node.js", "Express", "FastAPI", "Django", "PostgreSQL",
+  "MongoDB", "Redis", "Docker", "Kubernetes", "AWS", "GCP", "Azure",
+  "Tailwind CSS", "GraphQL", "REST", "Git", "Linux", "Drizzle", "Prisma",
+  "PyTorch", "TensorFlow", "LLMs", "LangChain", "Supabase", "Firebase",
+];
+
+export function buildDeterministicResumeFallback(
+  rawText: string
+): ExtractedResumeOutput {
+  const lines = rawText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const firstLine = lines.find(
+    (l) => l.length >= 2 && l.length <= 60 && !l.includes("@") && !/http/i.test(l)
+  );
+  const lower = rawText.toLowerCase();
+  const technicalSkills = KNOWN_SKILLS.filter((skill) =>
+    lower.includes(skill.toLowerCase())
+  );
+
+  const educationLines = lines
+    .filter((l) =>
+      /\b(b\.?tech|b\.?e\.?|m\.?tech|mba|b\.?sc|m\.?sc|iit|nit|iiit|bits|university|college|institute)\b/i.test(
+        l
+      )
+    )
+    .slice(0, 3);
+
+  return extractedResumeSchema.parse({
+    fullName: firstLine || null,
+    email: rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/)?.[0] || null,
+    phone: null,
+    headline: null,
+    bio: lines.slice(0, 4).join(" ").slice(0, 280) || null,
+    technicalSkills,
+    nonTechnicalSkills: [],
+    interests: [],
+    achievements: [],
+    educations: educationLines.map((inst) => ({
+      institution: inst.slice(0, 100),
+      degree: "Degree / Program",
+      fieldOfStudy: null,
+      startYear: null,
+      endYear: null,
+      highlights: null,
+    })),
+    experiences: [],
+    projects: [],
+  });
 }
 
 export async function extractStructuredResumeWithAi(
@@ -92,39 +197,39 @@ export async function extractStructuredResumeWithAi(
       : cleaned;
 
   const provider = providerOverride ?? getConfiguredAiProvider();
-  const result = await provider.complete({
-    system: RESUME_EXTRACTION_SYSTEM_PROMPT,
-    prompt: buildResumeExtractionPrompt(truncated),
-    jsonMode: true,
-    temperature: 0.1,
-    maxTokens: 1600,
-    timeoutMs: 45000,
-  });
 
-  let parsedJson: unknown;
-  try {
-    parsedJson = extractJsonObject(result.text);
-  } catch {
-    throw new AiProviderError(
-      "AI model output was not valid JSON during resume extraction.",
-      result.provider,
-      "INVALID_RESPONSE"
-    );
-  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const result = await provider.complete({
+        system: RESUME_EXTRACTION_SYSTEM_PROMPT,
+        prompt:
+          attempt === 0
+            ? buildResumeExtractionPrompt(truncated)
+            : `${buildResumeExtractionPrompt(truncated.slice(0, 9000))}\n\nIMPORTANT: Return ONLY a single valid minified JSON object. Do not include markdown or trailing text.`,
+        jsonMode: true,
+        temperature: attempt === 0 ? 0.1 : 0,
+        maxTokens: 2500,
+        timeoutMs: 45000,
+      });
 
-  const validated = extractedResumeSchema.safeParse(parsedJson);
-  if (!validated.success) {
-    throw new AiProviderError(
-      `AI extraction failed schema validation: ${validated.error.issues[0]?.message || "invalid structure"}`,
-      result.provider,
-      "INVALID_RESPONSE"
-    );
+      const parsedJson = extractJsonObject(result.text);
+      const validated = extractedResumeSchema.safeParse(parsedJson);
+      if (validated.success) {
+        return {
+          data: validated.data,
+          provider: result.provider,
+          model: result.model,
+        };
+      }
+    } catch {
+      // Retry once, then fall back to deterministic parser if AI output is malformed
+    }
   }
 
   return {
-    data: validated.data,
-    provider: result.provider,
-    model: result.model,
+    data: buildDeterministicResumeFallback(cleaned),
+    provider: "deterministic_fallback",
+    model: "deterministic-resume-parser",
   };
 }
 

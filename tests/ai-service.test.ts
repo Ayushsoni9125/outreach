@@ -73,25 +73,31 @@ describe("AI Service Abstraction & Error Handling", () => {
     expect(result.provider).toBe("ollama");
   });
 
-  it("throws structured AiProviderError when resume text is too short or AI fails", async () => {
+  it("throws structured AiProviderError on too-short resume text and falls back cleanly when AI output is malformed", async () => {
     await expect(extractStructuredResumeWithAi("short")).rejects.toThrow(
       AiProviderError
     );
 
-    const failingProvider: AiProvider = {
+    const malformedProvider: AiProvider = {
       name: "cloudflare",
       model: "@cf/meta/llama-3.2-3b-instruct",
       async complete() {
-        throw new AiProviderError("Timeout", "cloudflare", "TIMEOUT");
+        return {
+          text: "Here is your resume: { invalid json without closing",
+          provider: "cloudflare",
+          model: "@cf/meta/llama-3.2-3b-instruct",
+        };
       },
     };
 
-    await expect(
-      extractStructuredResumeWithAi(
-        "Long enough resume text containing real skills and experience details.",
-        failingProvider
-      )
-    ).rejects.toThrow(AiProviderError);
+    const fallback = await extractStructuredResumeWithAi(
+      "Ayush Soni\nB.Tech Computer Science\nSkills: TypeScript, React, Next.js, PostgreSQL",
+      malformedProvider
+    );
+    expect(fallback.provider).toBe("deterministic_fallback");
+    expect(fallback.data.fullName).toBe("Ayush Soni");
+    expect(fallback.data.technicalSkills).toContain("TypeScript");
+    expect(fallback.data.technicalSkills).toContain("PostgreSQL");
   });
 
   it("gracefully falls back to grounded deterministic template if AI is unavailable during email generation", async () => {
