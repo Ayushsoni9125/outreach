@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   ArrowRight,
-  CheckCircle2,
   Eye,
   EyeOff,
   Loader2,
@@ -38,7 +37,6 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
   const [googleLoading, setGoogleLoading] = useState(false);
   const [formLoading, setFormLoading] = useState(false);
   const [error, setError] = useState<string | null>(initialError ?? null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const infoMessage = reason ? REASON_MESSAGES[reason] ?? null : null;
   const isBusy = googleLoading || formLoading;
@@ -46,14 +44,12 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
   function handleGoogleSignIn() {
     setGoogleLoading(true);
     setError(null);
-    setSuccessMsg(null);
     window.location.href = `/api/auth/google?next=${encodeURIComponent(nextPath)}`;
   }
 
   async function handleEmailSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    setSuccessMsg(null);
 
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail) {
@@ -77,34 +73,38 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
       const supabase = createSupabaseBrowserClient();
 
       if (mode === "register") {
-        const origin = window.location.origin;
-        const { data, error: signUpError } = await supabase.auth.signUp({
-          email: trimmedEmail,
-          password,
-          options: {
-            data: {
-              full_name: fullName.trim(),
-            },
-            emailRedirectTo: `${origin}/callback?next=${encodeURIComponent("/onboarding")}`,
-          },
+        const res = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            fullName: fullName.trim(),
+            email: trimmedEmail,
+            password,
+          }),
         });
+        const regData = (await res.json().catch(() => null)) as {
+          error?: string;
+        } | null;
 
-        if (signUpError) {
-          setError(signUpError.message);
+        if (!res.ok) {
+          setError(regData?.error || "Unable to create account.");
           return;
         }
 
-        if (data.session) {
+        const { data: signInData, error: signInError } =
+          await supabase.auth.signInWithPassword({
+            email: trimmedEmail,
+            password,
+          });
+
+        if (signInError) {
+          setError(signInError.message);
+          return;
+        }
+
+        if (signInData.session) {
           router.push("/onboarding");
           router.refresh();
-          return;
-        }
-
-        if (data.user) {
-          setSuccessMsg(
-            "Account created! Check your email inbox and open the confirmation link in this same browser to activate your account (or sign in directly if email confirmation is disabled)."
-          );
-          setPassword("");
           return;
         }
       } else {
@@ -172,16 +172,6 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
         </div>
       ) : null}
 
-      {successMsg ? (
-        <div
-          role="status"
-          className="mb-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-accent-soft px-3.5 py-2.5 text-xs text-accent-ink"
-        >
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{successMsg}</span>
-        </div>
-      ) : null}
-
       <Button
         onClick={handleGoogleSignIn}
         disabled={isBusy}
@@ -224,7 +214,6 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
           onClick={() => {
             setMode("signin");
             setError(null);
-            setSuccessMsg(null);
           }}
           className={`rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer ${
             mode === "signin"
@@ -241,7 +230,6 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
           onClick={() => {
             setMode("register");
             setError(null);
-            setSuccessMsg(null);
           }}
           className={`rounded-md py-1.5 text-xs font-medium transition-colors cursor-pointer ${
             mode === "register"
