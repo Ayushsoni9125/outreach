@@ -97,8 +97,26 @@ export const ReviewedDatasetSchema = z.object({
 export type ReviewedDataset = z.infer<typeof ReviewedDatasetSchema>;
 export type ReviewedStartup = z.infer<typeof ResearchStartupSchema>;
 
+const GENERIC_INBOX_PREFIXES = [
+  "info@",
+  "support@",
+  "careers@",
+  "hello@",
+  "contact@",
+  "sales@",
+  "admin@",
+  "team@",
+  "office@",
+  "hr@",
+];
+
+export function isGenericInboxEmail(email: string): boolean {
+  const lower = email.trim().toLowerCase();
+  return GENERIC_INBOX_PREFIXES.some((p) => lower.startsWith(p));
+}
+
 export function loadAndValidateReviewedDataset(
-  filePath = path.join(process.cwd(), "data/research/startups-reviewed.json")
+  filePath = path.join(process.cwd(), "data/research/verified-founder-startups.json")
 ) {
   const raw = JSON.parse(fs.readFileSync(filePath, "utf8"));
   const parsed = ReviewedDatasetSchema.parse(raw);
@@ -107,6 +125,7 @@ export function loadAndValidateReviewedDataset(
   const seenSlugs = new Set<string>();
   const seenFounderKeys = new Set<string>();
   const errors: string[] = [];
+  const rejected: { slug: string; name: string; reason: string }[] = [];
 
   for (const s of parsed.startups) {
     if (seenSlugs.has(s.slug)) errors.push(`Duplicate startup slug: ${s.slug}`);
@@ -116,6 +135,21 @@ export function loadAndValidateReviewedDataset(
       errors.push(`Duplicate canonical domain: ${s.canonicalDomain} (${s.slug})`);
     }
     seenDomains.add(s.canonicalDomain);
+
+    if (s.sourceConfidence === "low") {
+      rejected.push({ slug: s.slug, name: s.name, reason: "LOW confidence record excluded" });
+      errors.push(`Startup ${s.name} (${s.slug}) has LOW confidence`);
+    }
+
+    const foundersWithEmail = s.founders.filter((f) => Boolean(f.publicEmail && f.emailSource));
+    if (foundersWithEmail.length === 0) {
+      rejected.push({
+        slug: s.slug,
+        name: s.name,
+        reason: "No founder has a publicly documented email + source URL",
+      });
+      errors.push(`Startup ${s.name} (${s.slug}) violates strict inclusion rule: 0 founder emails`);
+    }
 
     for (const f of s.founders) {
       const fKey = `${s.slug}::${f.fullName.toLowerCase().trim()}`;
@@ -127,13 +161,23 @@ export function loadAndValidateReviewedDataset(
       if (f.publicEmail && !f.emailSource) {
         errors.push(`Founder ${f.fullName} (${s.slug}) has publicEmail without emailSource`);
       }
+      if (f.publicEmail && isGenericInboxEmail(f.publicEmail)) {
+        errors.push(
+          `Founder ${f.fullName} (${s.slug}) uses disallowed generic email ${f.publicEmail}`
+        );
+      }
       for (const em of f.emails) {
         if (!em.sourceUrl) {
           errors.push(`Email ${em.emailAddress} for ${f.fullName} is missing sourceUrl`);
+        }
+        if (isGenericInboxEmail(em.emailAddress)) {
+          errors.push(
+            `Generic company inbox ${em.emailAddress} not allowed for ${f.fullName} (${s.slug})`
+          );
         }
       }
     }
   }
 
-  return { dataset: parsed, errors };
+  return { dataset: parsed, errors, rejected };
 }

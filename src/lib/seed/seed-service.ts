@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray, notInArray, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { loadAndValidateReviewedDataset } from "@/lib/research/validate";
 import { SEED_DATA_SOURCES } from "./data/sources";
@@ -335,6 +335,12 @@ function mapSourceType(raw: string): DbSourceType {
 
   if (researchSourceRows.length > 0) {
     await db.insert(schema.researchSources).values(researchSourceRows);
+  }
+
+  // Enforce Section 8: production DB must ONLY contain startups with at least one verified founder email
+  const compliantSlugs = activeStartups.map((s) => s.slug);
+  if (compliantSlugs.length > 0) {
+    await db.delete(schema.startups).where(notInArray(schema.startups.slug, compliantSlugs));
   }
 
   return {

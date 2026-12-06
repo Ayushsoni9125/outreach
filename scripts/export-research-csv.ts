@@ -12,13 +12,12 @@ const CSV_HEADERS = [
   "founder_name",
   "founder_designation",
   "founder_email",
-  "email_type",
-  "email_status",
-  "founder_source_url",
   "email_source_url",
-  "startup_source_url",
-  "last_verified_at",
+  "founder_source_url",
+  "email_type",
+  "verification_status",
   "confidence",
+  "last_verified_at",
 ];
 
 function csvEscape(val: unknown): string {
@@ -55,9 +54,7 @@ async function main() {
 
       const emailAddr = f.publicEmail || primaryEmailRecord?.emailAddress || "";
       const emailType = primaryEmailRecord?.emailType || (f.publicEmail ? "founder_direct" : "unknown");
-      const emailStatus =
-        primaryEmailRecord?.emailStatusDetail ||
-        (f.publicEmail ? "publicly_published" : "unknown");
+      const verStatus = primaryEmailRecord?.verificationStatus || f.emailVerificationStatus || "unknown";
       const emailSourceUrl = primaryEmailRecord?.source || f.emailSource || "";
 
       rows.push(
@@ -69,13 +66,12 @@ async function main() {
           f.fullName,
           f.role,
           emailAddr,
-          emailType,
-          emailStatus,
-          f.sourceUrl || "",
           emailSourceUrl,
-          s.sourceUrl || s.website,
-          (f.lastVerifiedAt || s.lastVerifiedAt || new Date()).toISOString(),
+          f.sourceUrl || "",
+          emailType,
+          verStatus,
           f.sourceConfidence || s.sourceConfidence || "high",
+          (f.lastVerifiedAt || s.lastVerifiedAt || new Date()).toISOString(),
         ]
           .map(csvEscape)
           .join(",")
