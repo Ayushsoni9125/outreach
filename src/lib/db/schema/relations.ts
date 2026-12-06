@@ -10,6 +10,7 @@ import {
   dataSources,
   founderEmailVerifications,
   founders,
+  researchSources,
   startups,
 } from "./startups";
 import {
@@ -42,6 +43,7 @@ export const startupsRelations = relations(startups, ({ one, many }) => ({
     references: [dataSources.id],
   }),
   founders: many(founders),
+  researchSources: many(researchSources),
   emailDrafts: many(emailDrafts),
   outreachLogs: many(outreachLogs),
 }));
@@ -56,9 +58,31 @@ export const foundersRelations = relations(founders, ({ one, many }) => ({
     references: [dataSources.id],
   }),
   emailVerifications: many(founderEmailVerifications),
+  researchSources: many(researchSources),
   savedBy: many(savedFounders),
   emailDrafts: many(emailDrafts),
   outreachLogs: many(outreachLogs),
+}));
+
+export const founderEmailVerificationsRelations = relations(
+  founderEmailVerifications,
+  ({ one }) => ({
+    founder: one(founders, {
+      fields: [founderEmailVerifications.founderId],
+      references: [founders.id],
+    }),
+  })
+);
+
+export const researchSourcesRelations = relations(researchSources, ({ one }) => ({
+  startup: one(startups, {
+    fields: [researchSources.startupId],
+    references: [startups.id],
+  }),
+  founder: one(founders, {
+    fields: [researchSources.founderId],
+    references: [founders.id],
+  }),
 }));
 
 export const emailDraftsRelations = relations(emailDrafts, ({ one, many }) => ({

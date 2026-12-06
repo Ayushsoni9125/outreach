@@ -58,3 +58,33 @@ export const outreachStatusEnum = pgEnum("outreach_status", [
   "not_interested",
   "archived",
 ]);
+
+export const sourceConfidenceEnum = pgEnum("source_confidence", [
+  "high",
+  "medium",
+  "low",
+]);
+
+export const recordVerificationStatusEnum = pgEnum(
+  "record_verification_status",
+  ["verified", "pending_review", "flagged", "rejected"]
+);
+
+export const emailTypeEnum = pgEnum("email_type", [
+  "founder_direct",
+  "public_company",
+  "shared_inbox",
+  "historical",
+  "unknown",
+]);
+
+export const emailStatusDetailEnum = pgEnum("email_status_detail", [
+  "publicly_published",
+  "official_website",
+  "founder_published",
+  "directory_listed",
+  "historical",
+  "mailbox_verified",
+  "invalid",
+  "unknown",
+]);

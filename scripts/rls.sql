@@ -16,6 +16,7 @@ ALTER TABLE data_sources ENABLE ROW LEVEL SECURITY;
 ALTER TABLE startups ENABLE ROW LEVEL SECURITY;
 ALTER TABLE founders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE founder_email_verifications ENABLE ROW LEVEL SECURITY;
+ALTER TABLE research_sources ENABLE ROW LEVEL SECURITY;
 
 -- Users policies
 DROP POLICY IF EXISTS "users_select_own" ON users;
@@ -118,4 +119,9 @@ CREATE POLICY "founders_read_all" ON founders
 DROP POLICY IF EXISTS "founder_email_verifications_read_auth" ON founder_email_verifications;
 CREATE POLICY "founder_email_verifications_read_auth" ON founder_email_verifications
   FOR SELECT TO authenticated
+  USING (true);
+
+DROP POLICY IF EXISTS "research_sources_read_all" ON research_sources;
+CREATE POLICY "research_sources_read_all" ON research_sources
+  FOR SELECT TO anon, authenticated
   USING (true);

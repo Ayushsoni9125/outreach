@@ -8,7 +8,14 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { dataSourceTypeEnum, emailVerificationStatusEnum } from "./enums";
+import {
+  dataSourceTypeEnum,
+  emailStatusDetailEnum,
+  emailTypeEnum,
+  emailVerificationStatusEnum,
+  recordVerificationStatusEnum,
+  sourceConfidenceEnum,
+} from "./enums";
 
 export const dataSources = pgTable(
   "data_sources",
@@ -32,17 +39,35 @@ export const startups = pgTable(
     slug: text("slug").notNull(),
     name: text("name").notNull(),
     website: text("website").notNull(),
+    canonicalDomain: text("canonical_domain"),
     logoUrl: text("logo_url"),
     description: text("description").notNull(),
+    productDescription: text("product_description"),
+    problemSolved: text("problem_solved"),
+    targetCustomers: text("target_customers"),
+    businessModel: text("business_model"),
     industry: text("industry").notNull(),
     subIndustry: text("sub_industry"),
     headquarters: text("headquarters").notNull(),
+    headquartersState: text("headquarters_state"),
+    country: text("country").notNull().default("India"),
     foundedYear: integer("founded_year"),
     companySize: text("company_size"),
     fundingStage: text("funding_stage"),
     fundingSummary: text("funding_summary"),
+    totalFunding: text("total_funding"),
+    latestFundingDate: text("latest_funding_date"),
+    investors: text("investors").array().notNull().default([]),
     techStack: text("tech_stack").array().notNull().default([]),
     linkedinUrl: text("linkedin_url"),
+    careersUrl: text("careers_url"),
+    hiringStatus: text("hiring_status"),
+    sourceConfidence: sourceConfidenceEnum("source_confidence")
+      .notNull()
+      .default("high"),
+    verificationStatus: recordVerificationStatusEnum("verification_status")
+      .notNull()
+      .default("verified"),
     dataSourceId: uuid("data_source_id").references(() => dataSources.id, {
       onDelete: "set null",
     }),
@@ -55,9 +80,11 @@ export const startups = pgTable(
   },
   (table) => [
     uniqueIndex("startups_slug_idx").on(table.slug),
+    index("startups_domain_idx").on(table.canonicalDomain),
     index("startups_industry_idx").on(table.industry),
     index("startups_hq_idx").on(table.headquarters),
     index("startups_stage_idx").on(table.fundingStage),
+    index("startups_verification_status_idx").on(table.verificationStatus),
   ]
 );
 
@@ -71,6 +98,7 @@ export const founders = pgTable(
       .references(() => startups.id, { onDelete: "cascade" }),
     fullName: text("full_name").notNull(),
     role: text("role").notNull(),
+    founderType: text("founder_type").notNull().default("co_founder"),
     bio: text("bio").notNull(),
     previousCompanies: text("previous_companies").array().notNull().default([]),
     education: text("education").array().notNull().default([]),
@@ -78,12 +106,19 @@ export const founders = pgTable(
     achievements: text("achievements").array().notNull().default([]),
     profileImageUrl: text("profile_image_url"),
     linkedinUrl: text("linkedin_url"),
+    personalWebsite: text("personal_website"),
     twitterUrl: text("twitter_url"),
     publicEmail: text("public_email"),
     emailVerificationStatus: emailVerificationStatusEnum("email_verification_status")
       .notNull()
       .default("unknown"),
     emailSource: text("email_source"),
+    sourceConfidence: sourceConfidenceEnum("source_confidence")
+      .notNull()
+      .default("high"),
+    verificationStatus: recordVerificationStatusEnum("verification_status")
+      .notNull()
+      .default("verified"),
     dataSourceId: uuid("data_source_id").references(() => dataSources.id, {
       onDelete: "set null",
     }),
@@ -98,6 +133,7 @@ export const founders = pgTable(
     uniqueIndex("founders_slug_idx").on(table.slug),
     index("founders_startup_id_idx").on(table.startupId),
     index("founders_verification_status_idx").on(table.emailVerificationStatus),
+    index("founders_record_status_idx").on(table.verificationStatus),
   ]
 );
 
@@ -109,11 +145,22 @@ export const founderEmailVerifications = pgTable(
       .notNull()
       .references(() => founders.id, { onDelete: "cascade" }),
     emailAddress: text("email_address"),
+    emailType: emailTypeEnum("email_type").notNull().default("unknown"),
+    emailStatusDetail: emailStatusDetailEnum("email_status_detail")
+      .notNull()
+      .default("unknown"),
     source: text("source").notNull(),
+    sourceDescription: text("source_description"),
+    evidenceStrength: sourceConfidenceEnum("evidence_strength")
+      .notNull()
+      .default("medium"),
     verificationProvider: text("verification_provider").notNull(),
     verificationStatus: emailVerificationStatusEnum("verification_status")
       .notNull()
       .default("unknown"),
+    discoveredAt: timestamp("discovered_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
     lastCheckedAt: timestamp("last_checked_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -121,4 +168,31 @@ export const founderEmailVerifications = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("founder_email_verifications_founder_idx").on(table.founderId)]
+);
+
+export const researchSources = pgTable(
+  "research_sources",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    startupId: uuid("startup_id")
+      .notNull()
+      .references(() => startups.id, { onDelete: "cascade" }),
+    founderId: uuid("founder_id").references(() => founders.id, {
+      onDelete: "cascade",
+    }),
+    sourceUrl: text("source_url").notNull(),
+    sourceType: dataSourceTypeEnum("source_type").notNull(),
+    sourceTitle: text("source_title").notNull(),
+    fieldsSupported: text("fields_supported").array().notNull().default([]),
+    accessedAt: timestamp("accessed_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    confidence: sourceConfidenceEnum("confidence").notNull().default("high"),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("research_sources_startup_idx").on(table.startupId),
+    index("research_sources_founder_idx").on(table.founderId),
+  ]
 );
