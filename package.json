@@ -17,6 +17,7 @@
     "db:seed:dry": "tsx scripts/seed.ts --dry-run",
     "db:push": "drizzle-kit push",
     "research:validate": "tsx scripts/research-validate.ts",
+    "research:discover": "tsx scripts/research-discover.ts",
     "research:export": "tsx scripts/export-research-csv.ts"
   },
   "dependencies": {

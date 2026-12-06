@@ -72,10 +72,27 @@ export const recordVerificationStatusEnum = pgEnum(
 
 export const emailTypeEnum = pgEnum("email_type", [
   "founder_direct",
+  "founder_personal_public",
+  "company_founder_contact",
+  "company_general",
   "public_company",
   "shared_inbox",
   "historical",
   "unknown",
+]);
+
+export const researchJobStatusEnum = pgEnum("research_job_status", [
+  "running",
+  "paused",
+  "completed",
+  "failed",
+]);
+
+export const researchResultStatusEnum = pgEnum("research_result_status", [
+  "pending_review",
+  "approved",
+  "rejected",
+  "imported",
 ]);
 
 export const emailStatusDetailEnum = pgEnum("email_status_detail", [

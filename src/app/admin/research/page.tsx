@@ -1,4 +1,4 @@
-import { asc } from "drizzle-orm";
+import { asc, desc } from "drizzle-orm";
 import { ShieldAlert } from "lucide-react";
 import { requireAuthenticatedPage } from "@/lib/auth/session";
 import { isAdminEmail } from "@/lib/auth/admin";
@@ -38,36 +38,52 @@ export default async function AdminResearchPage() {
   }
 
   const db = getDb();
-  const startups = await db.query.startups.findMany({
-    orderBy: [asc(schema.startups.name)],
-    with: {
-      founders: {
-        orderBy: [asc(schema.founders.fullName)],
-        with: {
-          emailVerifications: true,
+  const [startups, jobs, stagedResults] = await Promise.all([
+    db.query.startups.findMany({
+      orderBy: [asc(schema.startups.name)],
+      with: {
+        founders: {
+          orderBy: [asc(schema.founders.fullName)],
+          with: {
+            emailVerifications: true,
+          },
         },
+        researchSources: true,
       },
-      researchSources: true,
-    },
-  });
+    }),
+    db
+      .select()
+      .from(schema.researchJobs)
+      .orderBy(desc(schema.researchJobs.startedAt))
+      .limit(10),
+    db
+      .select()
+      .from(schema.researchResults)
+      .orderBy(desc(schema.researchResults.createdAt))
+      .limit(50),
+  ]);
 
   return (
     <AppShell user={appUser}>
       <div className="space-y-6">
         <div>
           <p className="font-mono text-xs font-medium uppercase tracking-wider text-accent">
-            Internal Audit &amp; Verification
+            Internal Audit &amp; Discovery Engine
           </p>
           <h1 className="mt-1 font-serif text-3xl font-medium tracking-tight text-ink">
-            Indian Startup Research Review
+            Founder Email Discovery &amp; Research Review
           </h1>
           <p className="mt-1 text-sm text-ink-muted">
-            Admin-only pipeline dashboard for verifying startup authenticity, founder roles,
-            and publicly documented email evidence.
+            Admin-only pipeline dashboard for running multi-source discovery, reviewing
+            founder email evidence, and exporting verified records.
           </p>
         </div>
 
-        <ResearchReviewClient initialStartups={startups} />
+        <ResearchReviewClient
+          initialStartups={startups}
+          initialJobs={jobs}
+          initialStagedResults={stagedResults}
+        />
       </div>
     </AppShell>
   );

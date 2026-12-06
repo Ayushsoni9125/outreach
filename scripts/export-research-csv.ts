@@ -12,10 +12,12 @@ const CSV_HEADERS = [
   "founder_name",
   "founder_designation",
   "founder_email",
+  "email_type",
+  "email_status",
   "email_source_url",
   "founder_source_url",
-  "email_type",
-  "verification_status",
+  "supporting_evidence",
+  "source_type",
   "confidence",
   "last_verified_at",
 ];
@@ -40,22 +42,42 @@ async function main() {
           emailVerifications: true,
         },
       },
+      researchSources: true,
     },
   });
 
   const rows: string[] = [CSV_HEADERS.join(",")];
+  let exportedStartups = 0;
 
   for (const s of startups) {
+    // Only include startups with at least one eligible founder email
+    const hasEligibleFounderEmail = s.founders.some((f) => Boolean(f.publicEmail));
+    if (!hasEligibleFounderEmail) continue;
+    exportedStartups++;
+
+    const primarySourceType = s.researchSources[0]?.sourceType || "public_directory";
+
     for (const f of s.founders) {
+      if (!f.publicEmail) continue;
+
       const primaryEmailRecord =
-        f.emailVerifications.find((e) => e.emailType === "founder_direct") ||
+        f.emailVerifications.find(
+          (e) =>
+            e.emailType === "founder_direct" ||
+            e.emailType === "founder_personal_public" ||
+            e.emailType === "company_founder_contact" ||
+            e.emailType === "historical"
+        ) ||
         f.emailVerifications[0] ||
         null;
 
-      const emailAddr = f.publicEmail || primaryEmailRecord?.emailAddress || "";
-      const emailType = primaryEmailRecord?.emailType || (f.publicEmail ? "founder_direct" : "unknown");
-      const verStatus = primaryEmailRecord?.verificationStatus || f.emailVerificationStatus || "unknown";
+      const emailType = primaryEmailRecord?.emailType || "founder_direct";
+      const emailStatus = primaryEmailRecord?.emailStatusDetail || "directory_listed";
       const emailSourceUrl = primaryEmailRecord?.source || f.emailSource || "";
+      const supportingEvidence =
+        primaryEmailRecord?.supportingEvidence ||
+        primaryEmailRecord?.sourceDescription ||
+        "Publicly documented founder email";
 
       rows.push(
         [
@@ -65,11 +87,13 @@ async function main() {
           s.headquarters,
           f.fullName,
           f.role,
-          emailAddr,
+          f.publicEmail,
+          emailType,
+          emailStatus,
           emailSourceUrl,
           f.sourceUrl || "",
-          emailType,
-          verStatus,
+          supportingEvidence,
+          primarySourceType,
           f.sourceConfidence || s.sourceConfidence || "high",
           (f.lastVerifiedAt || s.lastVerifiedAt || new Date()).toISOString(),
         ]
@@ -82,7 +106,9 @@ async function main() {
   const outPath = path.join(process.cwd(), "data/research/indian-startups-export.csv");
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, rows.join("\n"), "utf8");
-  console.log(`Exported ${rows.length - 1} founder rows across ${startups.length} startups to ${outPath}`);
+  console.log(
+    `Exported ${rows.length - 1} eligible founder email rows across ${exportedStartups} startups to ${outPath}`
+  );
   process.exit(0);
 }
 

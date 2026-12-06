@@ -1,7 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CheckCircle2, ExternalLink, Flag, ShieldAlert, XCircle } from "lucide-react";
+import {
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  Flag,
+  Play,
+  ShieldAlert,
+  XCircle,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -48,51 +56,87 @@ export interface ResearchStartupRow {
   researchSources: ResearchSourceRow[];
 }
 
-interface Props {
-  initialStartups: ResearchStartupRow[];
+export interface ResearchJobRow {
+  id: string;
+  sourceName: string;
+  status: string;
+  candidatesDiscovered: number;
+  foundersIdentified: number;
+  emailsExtracted: number;
+  eligibleMatches: number;
+  rejectedCount: number;
+  duplicatesSkipped: number;
+  sourcesSearched: number;
+  failedRequests: number;
+  startedAt: string | Date;
 }
 
-export function ResearchReviewClient({ initialStartups }: Props) {
+export interface StagedResultRow {
+  id: string;
+  startupName: string;
+  founderName: string;
+  founderDesignation: string;
+  founderEmail: string | null;
+  emailType: string;
+  emailStatus: string;
+  confidence: string;
+  resultStatus: string;
+  rejectionReason: string | null;
+  emailSourceUrl: string | null;
+}
+
+interface Props {
+  initialStartups: ResearchStartupRow[];
+  initialJobs?: ResearchJobRow[];
+  initialStagedResults?: StagedResultRow[];
+}
+
+export function ResearchReviewClient({
+  initialStartups,
+  initialJobs = [],
+  initialStagedResults = [],
+}: Props) {
   const [startups, setStartups] = useState(initialStartups);
+  const [jobs, setJobs] = useState(initialJobs);
+  const [stagedResults, setStagedResults] = useState(initialStagedResults);
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [query, setQuery] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [runningJob, setRunningJob] = useState(false);
+
+  const latestJob = jobs[0] || null;
 
   const metrics = useMemo(() => {
     let foundersTotal = 0;
     let directEmails = 0;
-    let companyEmails = 0;
-    let unknownEmails = 0;
-    let verifiedStartups = 0;
-    let flaggedOrRejected = 0;
+    let mailboxVerified = 0;
+    let pendingReviews = 0;
+    let rejectedCount = 0;
 
     for (const s of startups) {
-      if (s.verificationStatus === "verified") verifiedStartups++;
-      if (s.verificationStatus === "flagged" || s.verificationStatus === "rejected") {
-        flaggedOrRejected++;
-      }
+      if (s.verificationStatus === "pending_review") pendingReviews++;
+      if (s.verificationStatus === "rejected") rejectedCount++;
       foundersTotal += s.founders.length;
       for (const f of s.founders) {
-        const hasDirect = Boolean(f.publicEmail) || f.emailVerifications.some((e) => e.emailType === "founder_direct");
-        const hasCompany = f.emailVerifications.some(
-          (e) => e.emailAddress && (e.emailType === "public_company" || e.emailType === "shared_inbox")
-        );
-        if (hasDirect) directEmails++;
-        else if (hasCompany) companyEmails++;
-        else unknownEmails++;
+        if (f.publicEmail) directEmails++;
+        if (f.emailVerifications.some((e) => e.emailStatusDetail === "mailbox_verified")) {
+          mailboxVerified++;
+        }
       }
     }
 
     return {
       startupsTotal: startups.length,
-      verifiedStartups,
       foundersTotal,
       directEmails,
-      companyEmails,
-      unknownEmails,
-      flaggedOrRejected,
+      mailboxVerified,
+      pendingReviews,
+      rejectedCount: latestJob ? latestJob.rejectedCount : rejectedCount,
+      failedRequests: latestJob ? latestJob.failedRequests : 0,
+      duplicatesSkipped: latestJob ? latestJob.duplicatesSkipped : 0,
+      sourcesSearched: latestJob ? latestJob.sourcesSearched : 0,
     };
-  }, [startups]);
+  }, [startups, latestJob]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -107,6 +151,28 @@ export function ResearchReviewClient({ initialStartups }: Props) {
       );
     });
   }, [startups, statusFilter, query]);
+
+  async function startLiveDiscovery() {
+    setRunningJob(true);
+    try {
+      const res = await fetch("/api/admin/research", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "start_research", dryRun: false }),
+      });
+      if (res.ok) {
+        const refreshed = await fetch("/api/admin/research");
+        if (refreshed.ok) {
+          const data = await refreshed.json();
+          setStartups(data.startups || startups);
+          setJobs(data.jobs || jobs);
+          setStagedResults(data.stagedResults || stagedResults);
+        }
+      }
+    } finally {
+      setRunningJob(false);
+    }
+  }
 
   async function updateStartupStatus(
     id: string,
@@ -129,58 +195,155 @@ export function ResearchReviewClient({ initialStartups }: Props) {
     }
   }
 
+  async function updateStagedStatus(id: string, status: "approved" | "rejected") {
+    setBusyId(id);
+    try {
+      const res = await fetch("/api/admin/research", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          entityType: "research_result",
+          id,
+          verificationStatus: status,
+        }),
+      });
+      if (res.ok) {
+        setStagedResults((prev) =>
+          prev.map((r) => (r.id === id ? { ...r, resultStatus: status } : r))
+        );
+      }
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-ink-muted">
+          {latestJob ? (
+            <span>
+              Last run: <strong>{latestJob.status}</strong> ({latestJob.candidatesDiscovered}{" "}
+              candidates, {latestJob.eligibleMatches} eligible founder matches)
+            </span>
+          ) : (
+            <span>No live discovery job recorded yet.</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <Button size="sm" onClick={startLiveDiscovery} disabled={runningJob}>
+            <Play className="mr-1.5 h-3.5 w-3.5" />
+            {runningJob ? "Running Discovery..." : "Start Research Run"}
+          </Button>
+          <a
+            href="/api/admin/research?format=csv"
+            className="inline-flex h-8 items-center rounded-lg border border-border bg-surface px-3 text-xs font-medium text-ink hover:bg-surface-muted"
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" /> Export CSV
+          </a>
+        </div>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium uppercase text-ink-muted">
-              Startups Collected
+              Eligible Startups
             </CardTitle>
           </CardHeader>
           <CardContent>
             <p className="font-serif text-3xl font-medium text-ink">{metrics.startupsTotal}</p>
-            <p className="mt-1 text-xs text-ink-muted">{metrics.verifiedStartups} verified</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium uppercase text-ink-muted">
-              Founders Verified
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="font-serif text-3xl font-medium text-ink">{metrics.foundersTotal}</p>
-            <p className="mt-1 text-xs text-ink-muted">Explicitly documented roles</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-medium uppercase text-ink-muted">
-              Documented Emails
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="font-serif text-3xl font-medium text-ink">
-              {metrics.directEmails + metrics.companyEmails}
-            </p>
             <p className="mt-1 text-xs text-ink-muted">
-              {metrics.directEmails} founder direct · {metrics.companyEmails} official inbox · {metrics.unknownEmails} NULL
+              {metrics.foundersTotal} verified founders
             </p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-xs font-medium uppercase text-ink-muted">
-              Flagged / Rejected
+              Founder Email Matches
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="font-serif text-3xl font-medium text-ink">{metrics.flaggedOrRejected}</p>
-            <p className="mt-1 text-xs text-ink-muted">Zero-fabrication audit queue</p>
+            <p className="font-serif text-3xl font-medium text-ink">{metrics.directEmails}</p>
+            <p className="mt-1 text-xs text-ink-muted">
+              {metrics.mailboxVerified} mailbox-verified · zero guessed
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium uppercase text-ink-muted">
+              Sources &amp; Requests
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="font-serif text-3xl font-medium text-ink">{metrics.sourcesSearched}</p>
+            <p className="mt-1 text-xs text-ink-muted">
+              {metrics.failedRequests} failed · {metrics.duplicatesSkipped} duplicates skipped
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-xs font-medium uppercase text-ink-muted">
+              Rejected / Pending
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="font-serif text-3xl font-medium text-ink">{metrics.rejectedCount}</p>
+            <p className="mt-1 text-xs text-ink-muted">
+              {metrics.pendingReviews} pending review
+            </p>
           </CardContent>
         </Card>
       </div>
+
+      {stagedResults.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">
+              Recent Staged Discovery Results ({stagedResults.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {stagedResults.slice(0, 12).map((r) => (
+              <div
+                key={r.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-2.5 text-xs"
+              >
+                <div>
+                  <span className="font-medium text-ink">{r.startupName}</span> ·{" "}
+                  <span>{r.founderName}</span> ({r.founderDesignation}) →{" "}
+                  <span className="font-mono text-ink">{r.founderEmail || "NULL"}</span>
+                  {r.rejectionReason && (
+                    <span className="ml-2 text-red-600">[{r.rejectionReason}]</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline">{r.resultStatus}</Badge>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busyId === r.id}
+                    onClick={() => updateStagedStatus(r.id, "approved")}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busyId === r.id}
+                    onClick={() => updateStagedStatus(r.id, "rejected")}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <input
@@ -287,7 +450,10 @@ export function ResearchReviewClient({ initialStartups }: Props) {
                     f.emailVerifications.find((e) => e.emailType === "founder_direct") ||
                     f.emailVerifications[0];
                   return (
-                    <div key={f.id} className="rounded-lg border border-border bg-background/50 p-2.5 text-xs">
+                    <div
+                      key={f.id}
+                      className="rounded-lg border border-border bg-background/50 p-2.5 text-xs"
+                    >
                       <div className="font-medium text-ink">
                         {f.fullName} <span className="text-ink-muted">({f.role})</span>
                       </div>

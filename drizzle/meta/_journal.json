@@ -15,6 +15,13 @@
       "when": 1796552262203,
       "tag": "0001_wise_war_machine",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796554507289,
+      "tag": "0002_third_maelstrom",
+      "breakpoints": true
     }
   ]
 }
