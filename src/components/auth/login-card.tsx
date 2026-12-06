@@ -43,35 +43,11 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
   const infoMessage = reason ? REASON_MESSAGES[reason] ?? null : null;
   const isBusy = googleLoading || formLoading;
 
-  async function handleGoogleSignIn() {
-    try {
-      setGoogleLoading(true);
-      setError(null);
-      setSuccessMsg(null);
-      const supabase = createSupabaseBrowserClient();
-      const origin = window.location.origin;
-      const redirectTo = `${origin}/callback?next=${encodeURIComponent(nextPath)}`;
-
-      const { error: oauthError } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo,
-          queryParams: {
-            prompt: "select_account",
-          },
-        },
-      });
-
-      if (oauthError) {
-        setError(oauthError.message);
-        setGoogleLoading(false);
-      }
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Failed to start Google sign-in."
-      );
-      setGoogleLoading(false);
-    }
+  function handleGoogleSignIn() {
+    setGoogleLoading(true);
+    setError(null);
+    setSuccessMsg(null);
+    window.location.href = `/api/auth/google?next=${encodeURIComponent(nextPath)}`;
   }
 
   async function handleEmailSubmit(e: React.FormEvent) {
@@ -126,7 +102,7 @@ export function LoginCard({ nextPath, initialError, reason }: LoginCardProps) {
 
         if (data.user) {
           setSuccessMsg(
-            "Account created! Check your email inbox for a confirmation link to activate your account."
+            "Account created! Check your email inbox and open the confirmation link in this same browser to activate your account (or sign in directly if email confirmation is disabled)."
           );
           setPassword("");
           return;
