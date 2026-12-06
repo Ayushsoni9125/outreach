@@ -138,8 +138,7 @@ export async function requireAuthenticatedApi(): Promise<
       };
     }
     return { ok: true, context: ctx };
-  } catch (err) {
-    console.error("Auth check failed:", err instanceof Error ? err.message : err);
+  } catch {
     return {
       ok: false,
       response: NextResponse.json(

@@ -56,7 +56,7 @@ export default async function DashboardPage() {
       value: String(metrics.generatedDrafts),
       href: "/emails",
       icon: Mail,
-      sub: `${metrics.testEmailsSent} test send${metrics.testEmailsSent === 1 ? "" : "s"}`,
+      sub: "Ready to copy & send",
     },
   ];
 
@@ -73,13 +73,13 @@ export default async function DashboardPage() {
               Welcome back{appUser.fullName ? `, ${appUser.fullName.split(" ")[0]}` : ""}
             </h1>
             <p className="mt-1 text-sm text-ink-muted">
-              Track your profile readiness, top founder matches, and test-verified outreach.
+              Track your profile readiness, top founder matches, and personalized outreach.
             </p>
           </div>
           <div className="flex items-center gap-2.5">
             <Link
               href="/discover"
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-white hover:bg-accent-hover"
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-white shadow-[0_1px_2px_rgba(20,83,45,0.22),inset_0_1px_0_rgba(255,255,255,0.14)] transition-all duration-150 hover:bg-accent-hover active:scale-[0.985]"
             >
               <Compass className="h-4 w-4" aria-hidden="true" />
               Discover Founders
@@ -95,16 +95,15 @@ export default async function DashboardPage() {
               <Link
                 key={card.label}
                 href={card.href}
-                className="group rounded-xl border border-border bg-surface p-5 transition-colors hover:border-border-strong"
+                className="group rounded-2xl border border-border/90 bg-surface p-5 shadow-[0_1px_3px_rgba(22,24,26,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[0_6px_18px_-10px_rgba(22,24,26,0.12)]"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-medium text-ink-muted">
                     {card.label}
                   </span>
-                  <Icon
-                    className="h-4 w-4 text-ink-muted group-hover:text-accent"
-                    aria-hidden="true"
-                  />
+                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-ink-muted transition-colors group-hover:bg-accent-soft group-hover:text-accent">
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
                 </div>
                 <p className="mt-3 font-mono text-2xl font-semibold text-ink">
                   {card.value}

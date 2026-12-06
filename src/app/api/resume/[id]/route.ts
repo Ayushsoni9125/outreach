@@ -32,11 +32,8 @@ export async function DELETE(
       fileRecord.storagePath,
       userId
     );
-  } catch (err) {
-    console.error(
-      "Storage deletion warning:",
-      err instanceof Error ? err.message : err
-    );
+  } catch {
+    // Proceed with DB metadata deletion even if storage object is already absent
   }
 
   await db

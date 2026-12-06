@@ -69,8 +69,8 @@ export async function POST(request: Request) {
 
   try {
     await syncAuthUserRecord(data.user);
-  } catch (err) {
-    console.error("Failed syncing newly registered user:", err);
+  } catch {
+    // Non-fatal: user sync will retry on next authenticated request
   }
 
   return NextResponse.json(

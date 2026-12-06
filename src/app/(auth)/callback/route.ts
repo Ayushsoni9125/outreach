@@ -38,8 +38,7 @@ export async function GET(request: NextRequest) {
     const appUser = await syncAuthUserRecord(data.user);
     const destination = appUser.onboardingCompleted ? nextPath : "/onboarding";
     return NextResponse.redirect(`${origin}${destination}`);
-  } catch (err) {
-    console.error("Failed syncing user after OAuth callback:", err);
+  } catch {
     return NextResponse.redirect(
       `${origin}/login?error=${encodeURIComponent(
         "Signed in, but failed to initialize your application profile."
