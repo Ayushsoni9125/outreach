@@ -435,7 +435,7 @@ export function EmailDraftPanel({
                 {draft.intendedRecipientEmail ? (
                   <>
                     {" "}
-                    (<span className="font-mono text-ink">{draft.intendedRecipientEmail}</span>)
+                    (<span className="break-all font-mono text-ink">{draft.intendedRecipientEmail}</span>)
                   </>
                 ) : null}
                 .
@@ -456,10 +456,10 @@ export function EmailDraftPanel({
         aria-labelledby={`preview-title-${founderId}`}
         className="m-auto w-[92vw] max-w-2xl rounded-2xl border border-border bg-surface p-0 text-ink shadow-xl"
       >
-        <div className="flex items-center justify-between border-b border-border px-6 py-4">
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3.5 sm:px-6 sm:py-4">
           <h1
             id={`preview-title-${founderId}`}
-            className="text-base font-semibold text-ink"
+            className="min-w-0 break-words text-sm font-semibold text-ink sm:text-base"
           >
             Email Preview — {founderName} ({startupName})
           </h1>
@@ -467,33 +467,27 @@ export function EmailDraftPanel({
             type="button"
             onClick={() => previewDialogRef.current?.close()}
             aria-label="Close preview"
-            className="rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
+            className="shrink-0 rounded-lg p-1.5 text-ink-muted hover:bg-surface-muted hover:text-ink cursor-pointer"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
-        <div className="space-y-4 p-6">
-          <div className="rounded-lg border border-border bg-canvas px-4 py-3 text-xs">
-            <p>
-              <span className="font-medium text-ink-muted">Test Recipient:</span>{" "}
-              Your verified test inbox only
+        <div className="space-y-4 p-4 sm:p-6">
+          <div className="rounded-lg border border-border bg-canvas px-3.5 py-3 text-xs sm:px-4">
+            <p className="break-all">
+              <span className="font-medium text-ink-muted">Recipient:</span>{" "}
+              {intendedRecipientEmail || "Founder's public email"}
             </p>
-            <p className="mt-1">
-              <span className="font-medium text-ink-muted">
-                Intended Founder Metadata:
-              </span>{" "}
-              {intendedRecipientEmail || "Not publicly listed (unknown)"}
-            </p>
-            <p className="mt-1">
+            <p className="mt-1 break-words">
               <span className="font-medium text-ink-muted">Subject:</span>{" "}
               <strong className="text-ink">{subject}</strong>
             </p>
           </div>
-          <div className="whitespace-pre-wrap rounded-lg border border-border bg-surface p-5 text-sm leading-relaxed text-ink">
+          <div className="whitespace-pre-wrap break-words rounded-lg border border-border bg-surface p-4 text-sm leading-relaxed text-ink sm:p-5">
             {body}
           </div>
         </div>
-        <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
+        <div className="flex justify-end gap-2 border-t border-border px-4 py-3.5 sm:px-6 sm:py-4">
           <Button
             type="button"
             variant="secondary"

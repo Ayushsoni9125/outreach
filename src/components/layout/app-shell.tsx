@@ -187,11 +187,11 @@ export function AppShell({ user, children }: AppShellProps) {
       ) : null}
 
       {/* Main Content */}
-      <div className="lg:pl-64">
+      <div className="min-w-0 lg:pl-64">
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto min-h-screen max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+          className="mx-auto min-h-screen w-full max-w-6xl overflow-x-hidden px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-8"
         >
           {children}
         </main>

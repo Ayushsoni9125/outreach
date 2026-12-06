@@ -65,14 +65,14 @@ export default async function FounderDetailPage({
         </div>
 
         {/* Founder Header Card */}
-        <section className="rounded-2xl border border-border bg-surface p-6 shadow-2xs">
-          <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
-            <div className="flex items-start gap-4">
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-border bg-surface-muted font-mono text-base font-semibold text-ink">
+        <section className="rounded-2xl border border-border bg-surface p-4 shadow-2xs sm:p-6">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start sm:gap-5">
+            <div className="flex min-w-0 items-start gap-3.5 sm:gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-border bg-surface-muted font-mono text-sm font-semibold text-ink sm:h-14 sm:w-14 sm:text-base">
                 {getInitials(founder.fullName)}
               </div>
-              <div>
-                <h1 className="font-serif text-3xl font-medium tracking-tight text-ink">
+              <div className="min-w-0">
+                <h1 className="break-words font-serif text-2xl font-medium tracking-tight text-ink sm:text-3xl">
                   {founder.fullName}
                 </h1>
                 <p className="mt-0.5 text-sm text-ink-muted">
