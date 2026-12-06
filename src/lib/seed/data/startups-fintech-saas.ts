@@ -10,6 +10,10 @@ export interface SeedFounder {
   linkedinUrl: string | null;
   twitterUrl: string | null;
   sourceUrl: string;
+  publicEmail?: string | null;
+  emailVerificationStatus?: "verified" | "invalid" | "risky" | "catch_all" | "unknown";
+  emailSource?: string | null;
+  emailNotes?: string | null;
 }
 
 export interface SeedStartup {
@@ -394,6 +398,10 @@ export const STARTUPS_FINTECH_SAAS: SeedStartup[] = [
         linkedinUrl: "https://www.linkedin.com/in/rajan-bajaj/",
         twitterUrl: "https://x.com/rajanbajaj",
         sourceUrl: "https://www.sliceit.com/about",
+        publicEmail: "rajan@sliceit.com",
+        emailVerificationStatus: "risky",
+        emailSource: "https://www.linkedin.com/posts/rajanbajaj_3-months-back-we-launched-slice-account-primarily-activity-7160167373201723392-y3F1",
+        emailNotes: "Self-published on LinkedIn; slice has transitioned to Slice Small Finance Bank (slice.bank.in).",
       },
     ],
   },

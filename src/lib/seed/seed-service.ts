@@ -98,9 +98,11 @@ export async function runCuratedSeed() {
       profileImageUrl: null,
       linkedinUrl: f.linkedinUrl,
       twitterUrl: f.twitterUrl,
-      publicEmail: null,
-      emailVerificationStatus: "unknown" as const,
-      emailSource: "Official site checked; personal email not publicly listed",
+      publicEmail: f.publicEmail ?? null,
+      emailVerificationStatus: f.emailVerificationStatus ?? ("unknown" as const),
+      emailSource:
+        f.emailSource ??
+        "Official site checked; personal email not publicly listed",
       dataSourceId: officialSourceId,
       sourceUrl: f.sourceUrl,
       lastVerifiedAt: now,
@@ -123,6 +125,8 @@ export async function runCuratedSeed() {
         achievements: sql`excluded.achievements`,
         linkedinUrl: sql`excluded.linkedin_url`,
         twitterUrl: sql`excluded.twitter_url`,
+        publicEmail: sql`excluded.public_email`,
+        emailVerificationStatus: sql`excluded.email_verification_status`,
         emailSource: sql`excluded.email_source`,
         dataSourceId: sql`excluded.data_source_id`,
         sourceUrl: sql`excluded.source_url`,
@@ -132,32 +136,38 @@ export async function runCuratedSeed() {
     })
     .returning();
 
-  const existingAudits = await db
-    .select({ founderId: schema.founderEmailVerifications.founderId })
-    .from(schema.founderEmailVerifications)
+  const founderInputBySlug = new Map(
+    ALL_SEED_STARTUPS.flatMap((s) => s.founders.map((f) => [f.slug, f]))
+  );
+
+  await db
+    .delete(schema.founderEmailVerifications)
     .where(
       inArray(
         schema.founderEmailVerifications.founderId,
         founderRows.map((f) => f.id)
       )
     );
-  const auditedSet = new Set(existingAudits.map((a) => a.founderId));
-  const missingAudits = founderRows.filter((f) => !auditedSet.has(f.id));
 
-  if (missingAudits.length > 0) {
-    await db.insert(schema.founderEmailVerifications).values(
-      missingAudits.map((f) => ({
+  await db.insert(schema.founderEmailVerifications).values(
+    founderRows.map((f) => {
+      const seedMeta = founderInputBySlug.get(f.slug);
+      const hasPublicEmail = Boolean(f.publicEmail);
+      return {
         founderId: f.id,
-        emailAddress: null,
-        source: f.sourceUrl,
-        verificationProvider: "manual_official_check",
-        verificationStatus: "unknown" as const,
+        emailAddress: f.publicEmail,
+        source: seedMeta?.emailSource ?? f.sourceUrl,
+        verificationProvider: hasPublicEmail
+          ? "public_source_verified"
+          : "manual_official_check",
+        verificationStatus: f.emailVerificationStatus,
         lastCheckedAt: now,
         notes:
+          seedMeta?.emailNotes ??
           "Retained as unknown without fabrication because personal founder email is not publicly published on the official company page.",
-      }))
-    );
-  }
+      };
+    })
+  );
 
   return {
     startupsUpserted: startupRows.length,
