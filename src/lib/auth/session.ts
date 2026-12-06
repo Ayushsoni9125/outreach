@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
@@ -71,46 +72,47 @@ export async function syncAuthUserRecord(authUser: SupabaseUser) {
     return inserted;
   }
 
+  const nextFullName = existing.fullName || fullName;
+  const nextAvatar = avatarUrl ?? existing.avatarUrl;
+  const unchanged =
+    existing.email === email &&
+    existing.fullName === nextFullName &&
+    existing.avatarUrl === nextAvatar;
+
+  if (unchanged) {
+    return existing;
+  }
+
   const [updated] = await db
     .update(schema.users)
     .set({
       email,
-      fullName: existing.fullName || fullName,
-      avatarUrl: avatarUrl ?? existing.avatarUrl,
+      fullName: nextFullName,
+      avatarUrl: nextAvatar,
       updatedAt: new Date(),
     })
     .where(eq(schema.users.id, authUser.id))
     .returning();
 
-  const profileExists = await db.query.userProfiles.findFirst({
-    where: eq(schema.userProfiles.userId, authUser.id),
-  });
-
-  if (!profileExists) {
-    await db.insert(schema.userProfiles).values({
-      userId: authUser.id,
-      fullName: updated.fullName || fullName,
-      email,
-    });
-  }
-
   return updated;
 }
 
-export async function getAuthenticatedContext(): Promise<AuthenticatedContext | null> {
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+export const getAuthenticatedContext = cache(
+  async (): Promise<AuthenticatedContext | null> => {
+    const supabase = await createSupabaseServerClient();
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
 
-  if (error || !user) {
-    return null;
+    if (error || !user) {
+      return null;
+    }
+
+    const appUser = await syncAuthUserRecord(user);
+    return { authUser: user, appUser };
   }
-
-  const appUser = await syncAuthUserRecord(user);
-  return { authUser: user, appUser };
-}
+);
 
 export async function requireAuthenticatedPage(): Promise<AuthenticatedContext> {
   const ctx = await getAuthenticatedContext();
