@@ -120,57 +120,262 @@ export function extractJsonObject(rawText: string): unknown {
 }
 
 const KNOWN_SKILLS = [
-  "TypeScript", "JavaScript", "Python", "Go", "Java", "C++", "Rust", "SQL",
+  "TypeScript", "JavaScript", "Python", "Go", "Java", "C++", "C", "Rust", "SQL",
   "React", "Next.js", "Node.js", "Express", "FastAPI", "Django", "PostgreSQL",
-  "MongoDB", "Redis", "Docker", "Kubernetes", "AWS", "GCP", "Azure",
-  "Tailwind CSS", "GraphQL", "REST", "Git", "Linux", "Drizzle", "Prisma",
-  "PyTorch", "TensorFlow", "LLMs", "LangChain", "Supabase", "Firebase",
+  "MongoDB", "MySQL", "Redis", "Docker", "Kubernetes", "AWS", "GCP", "Azure",
+  "Tailwind CSS", "HTML", "CSS", "GraphQL", "REST", "Git", "Linux", "Drizzle",
+  "Prisma", "PyTorch", "TensorFlow", "LLMs", "LangChain", "Supabase", "Firebase",
+  "Vercel", "Cloudflare",
 ];
+
+function cleanResumeArtifacts(raw: string): string {
+  return raw
+    .replace(/[ï§#•●▪▫◦◆◇►▶★☆✓✔]/g, " ")
+    .replace(/\u00a0/g, " ")
+    .replace(/[ \t]+/g, " ");
+}
+
+function toStringArray(val: unknown): string[] {
+  if (Array.isArray(val)) {
+    return val
+      .map((item) => (typeof item === "string" ? item.trim() : String(item ?? "").trim()))
+      .filter(Boolean);
+  }
+  if (typeof val === "string") {
+    return val
+      .split(/[,;|]/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function toYearOrNull(val: unknown): number | null {
+  if (typeof val === "number" && Number.isFinite(val)) {
+    const y = Math.trunc(val);
+    return y >= 1950 && y <= 2035 ? y : null;
+  }
+  if (typeof val === "string") {
+    const m = val.match(/\b(19\d{2}|20\d{2})\b/);
+    if (m) return Number(m[1]);
+  }
+  return null;
+}
+
+export function normalizeAiResumePayload(raw: unknown): unknown {
+  if (!raw || typeof raw !== "object") return raw;
+  const obj = raw as Record<string, unknown>;
+
+  const rawEdus = Array.isArray(obj.educations) ? obj.educations : [];
+  const educations = rawEdus
+    .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
+    .map((e) => ({
+      institution: typeof e.institution === "string" ? e.institution.trim() : "",
+      degree:
+        typeof e.degree === "string" && e.degree.trim()
+          ? e.degree.trim()
+          : "Degree / Program",
+      fieldOfStudy: typeof e.fieldOfStudy === "string" ? e.fieldOfStudy.trim() || null : null,
+      startYear: toYearOrNull(e.startYear),
+      endYear: toYearOrNull(e.endYear),
+      highlights: typeof e.highlights === "string" ? e.highlights.trim() || null : null,
+    }))
+    .filter((e) => e.institution.length > 0);
+
+  const rawExps = Array.isArray(obj.experiences) ? obj.experiences : [];
+  const experiences = rawExps
+    .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
+    .map((e) => ({
+      company: typeof e.company === "string" ? e.company.trim() : "",
+      role: typeof e.role === "string" && e.role.trim() ? e.role.trim() : "Role",
+      location: typeof e.location === "string" ? e.location.trim() || null : null,
+      startDate: typeof e.startDate === "string" ? e.startDate.trim() || null : null,
+      endDate: typeof e.endDate === "string" ? e.endDate.trim() || null : null,
+      isCurrent: Boolean(e.isCurrent),
+      description: typeof e.description === "string" ? e.description.trim() || null : null,
+      skillsUsed: toStringArray(e.skillsUsed),
+    }))
+    .filter((e) => e.company.length > 0);
+
+  const rawProjects = Array.isArray(obj.projects) ? obj.projects : [];
+  const projects = rawProjects
+    .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === "object"))
+    .map((p) => ({
+      title: typeof p.title === "string" ? p.title.trim() : "",
+      description: typeof p.description === "string" ? p.description.trim() || null : null,
+      techStack: toStringArray(p.techStack),
+      url: typeof p.url === "string" && /^https?:\/\//i.test(p.url.trim()) ? p.url.trim() : null,
+    }))
+    .filter((p) => p.title.length > 0);
+
+  return {
+    fullName: typeof obj.fullName === "string" ? obj.fullName.trim() || null : null,
+    email: typeof obj.email === "string" ? obj.email.trim() || null : null,
+    phone: typeof obj.phone === "string" ? obj.phone.trim() || null : null,
+    headline: typeof obj.headline === "string" ? obj.headline.trim() || null : null,
+    bio: typeof obj.bio === "string" ? obj.bio.trim() || null : null,
+    technicalSkills: toStringArray(obj.technicalSkills),
+    nonTechnicalSkills: toStringArray(obj.nonTechnicalSkills),
+    interests: toStringArray(obj.interests),
+    achievements: toStringArray(obj.achievements),
+    educations,
+    experiences,
+    projects,
+  };
+}
 
 export function buildDeterministicResumeFallback(
   rawText: string
 ): ExtractedResumeOutput {
-  const lines = rawText
+  const cleaned = cleanResumeArtifacts(rawText);
+  const lines = cleaned
     .split(/\r?\n/)
     .map((l) => l.trim())
     .filter(Boolean);
 
-  const firstLine = lines.find(
-    (l) => l.length >= 2 && l.length <= 60 && !l.includes("@") && !/http/i.test(l)
-  );
-  const lower = rawText.toLowerCase();
-  const technicalSkills = KNOWN_SKILLS.filter((skill) =>
-    lower.includes(skill.toLowerCase())
-  );
+  const email =
+    cleaned.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/)?.[0] || null;
+  const phone =
+    cleaned.match(/(?:\+?\d{1,3}[-.\s]?)?\d{10}/)?.[0]?.trim() || null;
 
-  const educationLines = lines
-    .filter((l) =>
+  // Extract clean name from header (strip phone, email, URLs if on same line)
+  let fullName: string | null = null;
+  for (const line of lines.slice(0, 5)) {
+    const stripped = line
+      .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, "")
+      .replace(/(?:https?:\/\/)?(?:www\.)?(?:linkedin\.com|github\.com)\/[^\s]+/gi, "")
+      .replace(/(?:\+?\d{1,3}[-.\s]?)?\d{10}/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (
+      stripped.length >= 3 &&
+      stripped.length <= 50 &&
+      !/^(summary|profile|education|experience|skills|projects)$/i.test(stripped)
+    ) {
+      fullName = stripped;
+      break;
+    }
+  }
+
+  // Split into sections by common resume headings
+  const sectionHeaderRe =
+    /^(summary|professional summary|about|profile|objective|education|experience|work experience|internships|projects|skills|technical skills|achievements|awards|certifications)\b[:\s-]*$/i;
+  const sections = new Map<string, string[]>();
+  let currentSection = "header";
+  sections.set(currentSection, []);
+
+  for (const line of lines) {
+    // Also detect inline "Summary ..." at start of a line
+    const inlineSummary = line.match(/^(summary|professional summary|profile|objective)\s+(.{25,})$/i);
+    if (inlineSummary) {
+      currentSection = "summary";
+      if (!sections.has("summary")) sections.set("summary", []);
+      sections.get("summary")!.push(inlineSummary[2].trim());
+      continue;
+    }
+
+    if (sectionHeaderRe.test(line)) {
+      const key = line.toLowerCase().replace(/[:\s-]+$/, "");
+      currentSection = key;
+      if (!sections.has(currentSection)) sections.set(currentSection, []);
+      continue;
+    }
+    sections.get(currentSection)!.push(line);
+  }
+
+  const summaryLines =
+    sections.get("summary") ||
+    sections.get("professional summary") ||
+    sections.get("profile") ||
+    sections.get("about") ||
+    sections.get("objective") ||
+    [];
+
+  const bio =
+    summaryLines.length > 0
+      ? summaryLines.join(" ").replace(/\s+/g, " ").trim().slice(0, 600)
+      : null;
+
+  const lower = cleaned.toLowerCase();
+  const technicalSkills = KNOWN_SKILLS.filter((skill) => {
+    if (skill === "C") return /\bC\b/.test(cleaned);
+    return lower.includes(skill.toLowerCase());
+  });
+
+  const eduLines =
+    sections.get("education") ||
+    lines.filter((l) =>
       /\b(b\.?tech|b\.?e\.?|m\.?tech|mba|b\.?sc|m\.?sc|iit|nit|iiit|bits|university|college|institute)\b/i.test(
         l
       )
-    )
-    .slice(0, 3);
+    );
+  const educations = eduLines.slice(0, 4).map((line) => {
+    const years = [...line.matchAll(/\b(19\d{2}|20\d{2})\b/g)].map((m) => Number(m[1]));
+    return {
+      institution: line.slice(0, 120),
+      degree:
+        line.match(/\b(B\.?Tech|B\.?E\.?|M\.?Tech|MBA|B\.?Sc|M\.?Sc|Bachelor[^,|]*|Master[^,|]*)\b/i)?.[0] ||
+        "Degree / Program",
+      fieldOfStudy: null,
+      startYear: years[0] ?? null,
+      endYear: years[1] ?? null,
+      highlights: null,
+    };
+  });
+
+  const expLines =
+    sections.get("experience") ||
+    sections.get("work experience") ||
+    sections.get("internships") ||
+    [];
+  const experiences =
+    expLines.length > 0
+      ? [
+          {
+            company: expLines[0].slice(0, 100),
+            role: expLines[1]?.slice(0, 100) || "Experience",
+            location: null,
+            startDate: null,
+            endDate: null,
+            isCurrent: /present|current/i.test(expLines.slice(0, 2).join(" ")),
+            description: expLines.slice(1, 5).join(" ").slice(0, 500) || null,
+            skillsUsed: [],
+          },
+        ]
+      : [];
+
+  const projLines = sections.get("projects") || [];
+  const projects =
+    projLines.length > 0
+      ? [
+          {
+            title: projLines[0].slice(0, 120),
+            description: projLines.slice(1, 5).join(" ").slice(0, 500) || null,
+            techStack: technicalSkills.slice(0, 6),
+            url: null,
+          },
+        ]
+      : [];
+
+  const achievementLines =
+    sections.get("achievements") ||
+    sections.get("awards") ||
+    sections.get("certifications") ||
+    [];
 
   return extractedResumeSchema.parse({
-    fullName: firstLine || null,
-    email: rawText.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/)?.[0] || null,
-    phone: null,
-    headline: null,
-    bio: lines.slice(0, 4).join(" ").slice(0, 280) || null,
+    fullName,
+    email,
+    phone,
+    headline: bio ? bio.split(".")[0]?.slice(0, 140) || null : null,
+    bio,
     technicalSkills,
     nonTechnicalSkills: [],
     interests: [],
-    achievements: [],
-    educations: educationLines.map((inst) => ({
-      institution: inst.slice(0, 100),
-      degree: "Degree / Program",
-      fieldOfStudy: null,
-      startYear: null,
-      endYear: null,
-      highlights: null,
-    })),
-    experiences: [],
-    projects: [],
+    achievements: achievementLines.slice(0, 6),
+    educations,
+    experiences,
+    projects,
   });
 }
 
@@ -182,7 +387,7 @@ export async function extractStructuredResumeWithAi(
   provider: string;
   model: string;
 }> {
-  const cleaned = rawResumeText.trim();
+  const cleaned = cleanResumeArtifacts(rawResumeText).trim();
   if (cleaned.length < 40) {
     throw new AiProviderError(
       "Extracted PDF text is too short to parse reliably. Please enter your profile manually.",
@@ -213,7 +418,8 @@ export async function extractStructuredResumeWithAi(
       });
 
       const parsedJson = extractJsonObject(result.text);
-      const validated = extractedResumeSchema.safeParse(parsedJson);
+      const normalized = normalizeAiResumePayload(parsedJson);
+      const validated = extractedResumeSchema.safeParse(normalized);
       if (validated.success) {
         return {
           data: validated.data,

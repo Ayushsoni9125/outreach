@@ -91,13 +91,61 @@ describe("AI Service Abstraction & Error Handling", () => {
     };
 
     const fallback = await extractStructuredResumeWithAi(
-      "Ayush Soni\nB.Tech Computer Science\nSkills: TypeScript, React, Next.js, PostgreSQL",
+      "Ayush Soni  +91-9125327144# soniayush9125@gmail.comïlinkedin.com/in/ayushsoni2005§ github.com/Ayushsoni9125\nSummary\nInformation Technology undergraduate with hands-on experience in full-stack development.\nEducation\nIIIT Lucknow B.Tech IT 2023 2027\nSkills\nTypeScript, React, Next.js, PostgreSQL",
       malformedProvider
     );
     expect(fallback.provider).toBe("deterministic_fallback");
     expect(fallback.data.fullName).toBe("Ayush Soni");
+    expect(fallback.data.email).toBe("soniayush9125@gmail.com");
+    expect(fallback.data.bio).toContain("Information Technology undergraduate");
+    expect(fallback.data.bio).not.toContain("#");
+    expect(fallback.data.bio).not.toContain("ï");
+    expect(fallback.data.educations).toHaveLength(1);
     expect(fallback.data.technicalSkills).toContain("TypeScript");
     expect(fallback.data.technicalSkills).toContain("PostgreSQL");
+  });
+
+  it("coerces common 3B AI JSON type quirks (string years, null degree, comma skills)", async () => {
+    const quirkyProvider: AiProvider = {
+      name: "cloudflare",
+      model: "@cf/meta/llama-3.2-3b-instruct",
+      async complete() {
+        return {
+          text: JSON.stringify({
+            fullName: "Ayush Soni",
+            email: "soniayush9125@gmail.com",
+            phone: null,
+            headline: "Full-Stack Developer",
+            bio: "Building full-stack web apps.",
+            technicalSkills: "TypeScript, React, Next.js",
+            nonTechnicalSkills: null,
+            interests: null,
+            achievements: [],
+            educations: [
+              {
+                institution: "IIIT",
+                degree: null,
+                startYear: "2023",
+                endYear: "2027",
+              },
+            ],
+            experiences: [],
+            projects: [],
+          }),
+          provider: "cloudflare",
+          model: "@cf/meta/llama-3.2-3b-instruct",
+        };
+      },
+    };
+
+    const res = await extractStructuredResumeWithAi(
+      "Ayush Soni full-stack developer TypeScript React Next.js IIIT 2023-2027",
+      quirkyProvider
+    );
+    expect(res.provider).toBe("cloudflare");
+    expect(res.data.technicalSkills).toEqual(["TypeScript", "React", "Next.js"]);
+    expect(res.data.educations[0]?.startYear).toBe(2023);
+    expect(res.data.educations[0]?.degree).toBe("Degree / Program");
   });
 
   it("gracefully falls back to grounded deterministic template if AI is unavailable during email generation", async () => {
