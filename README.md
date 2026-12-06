@@ -32,6 +32,58 @@
 
 ---
 
+## How Outreach Works (System Flowchart)
+
+```mermaid
+flowchart TB
+    classDef userNode fill:#ecf5ef,stroke:#14532d,stroke-width:2px,color:#14532d,rx:8,ry:8
+    classDef aiNode fill:#fef3c7,stroke:#92400e,stroke-width:2px,color:#78350f,rx:8,ry:8
+    classDef dbNode fill:#f3f1eb,stroke:#cfcabd,stroke-width:2px,color:#16181a,rx:8,ry:8
+    classDef gateNode fill:#fef2f2,stroke:#b91c1c,stroke-width:2px,color:#7f1d1d,rx:8,ry:8
+
+    subgraph CANDIDATE["1. Candidate Experience (Next.js App Router)"]
+        direction TB
+        A["Google OAuth Sign-In<br/>(/login -> Supabase Auth)"]:::userNode
+        B["Onboarding & Profile<br/>(/onboarding & /profile)"]:::userNode
+        C["PDF Resume Upload<br/>(Private Supabase Storage)"]:::userNode
+        D["AI + Fallback Resume Parser<br/>(Extracts skills, edu, exp, projects)"]:::aiNode
+        E["Candidate Reviews & Saves<br/>(Zero hallucinated profile edits)"]:::userNode
+
+        A --> B
+        B --> C --> D --> E
+    end
+
+    subgraph ENGINE["2. Deterministic Matching & Cold Email Studio"]
+        direction TB
+        F["7-Dimension Matching Engine<br/>(Skills, Industry, Role, Stage, Hub, Co, Edu)"]:::aiNode
+        G["Ranked Founder Feed<br/>(/discover — Transparent overlap reasons)"]:::userNode
+        H["Founder & Startup Dossier<br/>(/founders/[id] — Verified email + sources)"]:::userNode
+        I["AI Cold Email Studio<br/>(/emails — Grounded in real overlap only)"]:::aiNode
+        J["Save Draft · Preview · Copy<br/>(Send directly to founder email)"]:::userNode
+        K["Outreach Tracker & Analytics<br/>(/outreach & /dashboard — 9 lifecycle states)"]:::userNode
+
+        F --> G --> H --> I --> J --> K
+    end
+
+    subgraph RESEARCH["3. Multi-Source Founder Email Discovery Engine (Admin)"]
+        direction TB
+        R1["Public Sources<br/>(Official Sites, Bharat Innovates, AIM, Filings)"]:::dbNode
+        R2["HTML & PDF Parsers<br/>(robots.txt + rate limits + context extraction)"]:::dbNode
+        R3{"Strict Inclusion Gate<br/>Exact founder email?<br/>No info@/support@/guesses"}:::gateNode
+        R4["DNS MX Check + Deduplication<br/>(research_jobs & research_results)"]:::dbNode
+        R5[("Supabase PostgreSQL<br/>(60 Startups · 94 Founders · 92 Emails)")]:::dbNode
+
+        R1 --> R2 --> R3
+        R3 -- "Eligible Founder Email" --> R4 --> R5
+        R3 -- "Missing / Generic / Guessed" --> R6["Rejected & Logged<br/>(Never seeded into DB)"]:::gateNode
+    end
+
+    E --> F
+    R5 --> F
+```
+
+---
+
 ## Architecture Overview
 
 ```text
@@ -120,11 +172,19 @@ Required variables:
 npm run db:migrate
 ```
 
-### 5. Seed Indian startups & founders
+### 5. Seed verified Indian startups & founders
 ```bash
+npm run research:validate
+npm run db:seed:dry
 npm run db:seed
 ```
-This idempotently upserts 98 Indian startups, 117 founders, data source attributions, and email verification audit entries.
+This validates and idempotently upserts **60 verified Indian startups**, **94 founders**, **92 publicly documented founder emails**, data source attributions, and email verification audit entries (excluding any startup without a documented founder email).
+
+You can also run live multi-source discovery or export the 15-column audit CSV:
+```bash
+npm run research:discover
+npm run research:export
+```
 
 ### 6. Start local development server
 ```bash
