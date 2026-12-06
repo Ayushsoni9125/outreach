@@ -43,7 +43,7 @@ export default async function LandingPage() {
       ? "/dashboard"
       : "/onboarding"
     : "/login";
-  const primaryLabel = ctx ? "Open Workspace" : "Get Started with Google";
+  const primaryLabel = ctx ? "Open Workspace" : "Get Started";
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
