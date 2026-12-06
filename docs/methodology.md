@@ -17,10 +17,11 @@ Taking [mpped.com](https://mpped.com) as a workflow reference—profile intake, 
 ### Selection criteria & curation methodology
 The curated dataset targets high-intent Indian technology startups across major hubs (**Bengaluru, Mumbai, Gurugram, Delhi NCR, Noida, Hyderabad, Pune, and Chennai**) and key sectors (**Fintech, SaaS & Enterprise Software, AI & Developer Tools, E-commerce & D2C, Logistics & Supply Chain, Mobility & EV, Healthtech, Edtech, Agritech & Climate, B2B Marketplaces, Cybersecurity, and Gaming & Media**).
 
-- **Current seeded dataset:** **98 real Indian startups** and **117 real founders** stored in normalized `startups`, `founders`, `data_sources`, and `founder_email_verifications` PostgreSQL tables.
-- **Permitted public sources:** Records are sourced exclusively from official company websites (`/about`, `/company`, `/about-us` pages), public ecosystem directories (Startup India), and official newsroom announcements. Restricted platforms (such as automated LinkedIn scraping) are deliberately avoided to respect website terms and `robots.txt` boundaries.
-- **Freshness & attribution:** Every startup and founder row stores `data_source_id`, `source_url`, and `last_verified_at`. The UI renders source links and verification dates alongside every founder dossier so candidates can inspect provenance directly.
-- **Maintenance mechanism:** Data lives in structured TypeScript seed modules (`src/lib/seed/data/`) and is applied idempotently via `npm run db:seed` (`src/lib/seed/seed-service.ts`) using slug-based PostgreSQL `ON CONFLICT DO UPDATE` upserts.
+- **Current production dataset:** **60 verified Indian startups**, **94 founders**, and **92 exact publicly documented founder emails** stored in normalized `startups`, `founders`, `data_sources`, `research_sources`, and `founder_email_verifications` PostgreSQL tables (plus `research_jobs`, `research_results`, and `research_logs` for live discovery runs).
+- **Strict inclusion rule:** A startup is imported into the production database **only** if at least one actual founder/co-founder has an exact, publicly documented professional email address backed by an accessible source URL. Startups with zero founder emails or only generic company inboxes (`info@`, `support@`, `contact@`, `hello@`) are excluded.
+- **Permitted public sources:** Records are sourced from official company websites (`/about`, `/contact`, `/team`), Ministry of Education / UGC *Bharat Innovates 2026* (`ugc.gov.in`), NITI Aayog *AIM* directories (`aim.gov.in`), IFC/FCC regulatory disclosures, app store developer listings, and founder-published profiles/websites. Restricted platforms (such as automated LinkedIn scraping or paywalls) are deliberately avoided to respect website terms and `robots.txt` boundaries.
+- **Freshness & attribution:** Every startup, founder, and email row stores `source_url`, `source_type`, `supporting_evidence`, `confidence` (`high`/`medium`), and `last_verified_at`.
+- **Maintenance mechanism:** Live discovery runs via `npm run research:discover` (`src/research/pipeline/research-runner.ts`), validates via `npm run research:validate`, dry-runs via `npm run db:seed:dry`, imports idempotently via `npm run db:seed`, and exports a 15-column audit CSV via `npm run research:export`.
 
 ---
 
@@ -29,10 +30,10 @@ The curated dataset targets high-intent Indian technology startups across major 
 ### Ethical discovery & verification workflow
 Outreach treats founder email discovery as an auditable verification pipeline rather than a guessing exercise:
 
-1. **Official site inspection first:** Check the company's official website, press kit, team page, or `security.txt`/contact pages for legitimately published public addresses.
-2. **Permitted B2B enrichment (production workflow):** Where public websites do not list founder addresses, an organization would pair domain-level pattern discovery (e.g., Hunter.io Domain Search or Apollo) with a dedicated SMTP/MX verification API (e.g., ZeroBounce or Hunter Email Verifier).
-3. **Audit trail & honest states:** Every email check is logged in `founder_email_verifications` with `email_address`, `source`, `verification_provider`, `verification_status` (`verified`, `invalid`, `risky`, `catch_all`, `unknown`), `last_checked_at`, and `notes`.
-4. **Zero-fabrication rule in this build:** Because personal founder emails are generally not published on official corporate about pages, all 117 seeded founder records explicitly retain `public_email = NULL` and `email_verification_status = 'unknown'` with an audit note explaining why. We never guess `first@company.com` patterns or mark unverified addresses as verified.
+1. **Multi-source OSINT & official directory inspection (`src/research/`):** Crawl official startup websites (`/about`, `/contact`, `/team`) respecting `robots.txt` and domain rate limits, and parse permitted government/institutional PDFs (such as *Bharat Innovates 2026* and *NITI Aayog AIM*) to extract exact founder names, designations, and published emails with surrounding text evidence.
+2. **Founder-context matching & strict no-guessing policy:** Match each email to a specific founder using surrounding context, classify it (`founder_direct`, `founder_personal_public`, `company_founder_contact`, `historical`, `company_general`), and reject generic inboxes (`info@`, `support@`, `contact@`) or non-founder employees. Never construct `first@company.com` patterns.
+3. **Publication vs. technical verification:** Separate publication evidence (`directory_listed`, `founder_published`, `official_website`, `historical`) from DNS/MX checks (`dns.resolveMx`). Never mark an address `mailbox_verified` without an independent verification API, and never treat MX validity as proof a mailbox exists.
+4. **Result in this build:** Out of **94** verified founders across **60** accepted startups, **92** have exact publicly documented founder emails (`89` `founder_direct`, `3` `historical` flagged `risky`) and **2** co-founders without public emails remain `NULL` (`unknown`) without fabrication.
 
 ### Estimated cost per 1,000 founders (verified published pricing)
 Based on published 2025/2026 pricing from established email discovery and verification providers:
@@ -81,7 +82,7 @@ Matching runs entirely in deterministic TypeScript (`src/lib/matching/matching.e
 
 - **Frontend:** Next.js 15 App Router, React 19, TypeScript, Tailwind CSS v4, Lucide icons, editorial design tokens (`#FAF9F6` canvas, `#14532D` forest accent, `Newsreader` + `Plus Jakarta Sans` + `JetBrains Mono`).
 - **Backend & Validation:** Next.js Route Handlers (`src/app/api/**`), Server Components for authenticated data loading, Zod schemas (`src/lib/validation/`), and modular service layer (`src/services/`).
-- **Database & ORM:** Supabase PostgreSQL with **Drizzle ORM** (`src/lib/db/schema/`), 15 normalized tables, UUID primary keys, composite indexes, and committed SQL migrations (`drizzle/0000_illegal_magma.sql`).
+- **Database & ORM:** Supabase PostgreSQL with **Drizzle ORM** (`src/lib/db/schema/`), 19 normalized tables (including `research_sources`, `research_jobs`, `research_results`, `research_logs`), UUID primary keys, composite indexes, and committed SQL migrations (`drizzle/`).
 - **Auth & Security:** Supabase Auth (Google OAuth + `@supabase/ssr` cookie sessions), `src/middleware.ts` route protection, PostgreSQL Row Level Security (`scripts/rls.sql`), private Supabase Storage bucket (`resumes`) with 60-second signed URLs, and server-side email test-recipient allowlisting (`assertTestRecipientAllowed`).
 - **Email Delivery:** Resend API (`resend` SDK) wrapped in `src/lib/email/resend.service.ts` with mandatory backend `EMAIL_TEST_RECIPIENT` enforcement.
 

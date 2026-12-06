@@ -74,10 +74,10 @@ export function AppShell({ user, children }: AppShellProps) {
                 onClick={() => setMobileNavOpen(false)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150",
                   active
-                    ? "bg-accent-soft text-accent-ink"
-                    : "text-ink-muted hover:bg-surface-muted hover:text-ink"
+                    ? "bg-accent-soft text-accent-ink shadow-[inset_3px_0_0_var(--color-accent)]"
+                    : "text-ink-muted hover:bg-surface-muted/80 hover:text-ink"
                 )}
               >
                 <Icon

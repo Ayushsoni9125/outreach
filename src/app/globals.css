@@ -24,10 +24,16 @@
 
 @layer base {
   html {
+    scroll-behavior: smooth;
     background-color: var(--color-canvas);
     color: var(--color-ink);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background-color: var(--color-accent-soft);
+    color: var(--color-accent-ink);
   }
 
   body {
