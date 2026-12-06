@@ -39,54 +39,84 @@ export class AiProviderError extends Error {
   }
 }
 
+const clampedString = (max: number) =>
+  z
+    .string()
+    .trim()
+    .transform((val) => (val.length > max ? val.slice(0, max) : val));
+
+const clampedTag = (max = 80) =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .transform((val) => (val.length > max ? val.slice(0, max) : val));
+
+const optionalYear = z
+  .union([z.number(), z.string()])
+  .nullable()
+  .optional()
+  .transform((val) => {
+    if (val === null || val === undefined || val === "") return null;
+    const n = typeof val === "number" ? val : Number(String(val).trim());
+    if (!Number.isInteger(n) || n < 1960 || n > 2035) return null;
+    return n;
+  });
+
 export const extractedResumeSchema = z.object({
-  fullName: z.string().trim().max(120).nullable().optional(),
-  email: z.string().trim().email().nullable().optional().or(z.literal("").transform(() => null)),
-  phone: z.string().trim().max(40).nullable().optional(),
-  headline: z.string().trim().max(180).nullable().optional(),
-  bio: z.string().trim().max(1200).nullable().optional(),
-  technicalSkills: z.array(z.string().trim().min(1).max(60)).max(40).default([]),
-  nonTechnicalSkills: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
-  interests: z.array(z.string().trim().min(1).max(60)).max(25).default([]),
-  achievements: z.array(z.string().trim().min(1).max(240)).max(20).default([]),
+  fullName: clampedString(120).nullable().optional(),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .nullable()
+    .optional()
+    .catch(null),
+  phone: clampedString(40).nullable().optional(),
+  headline: clampedString(240).nullable().optional(),
+  bio: clampedString(2000).nullable().optional(),
+  technicalSkills: z.array(clampedTag(80)).max(50).default([]),
+  nonTechnicalSkills: z.array(clampedTag(80)).max(40).default([]),
+  interests: z.array(clampedTag(80)).max(30).default([]),
+  achievements: z.array(clampedTag(300)).max(25).default([]),
   educations: z
     .array(
       z.object({
-        institution: z.string().trim().min(1).max(160),
-        degree: z.string().trim().min(1).max(160),
-        fieldOfStudy: z.string().trim().max(120).nullable().optional(),
-        startYear: z.number().int().min(1960).max(2035).nullable().optional(),
-        endYear: z.number().int().min(1960).max(2035).nullable().optional(),
-        highlights: z.string().trim().max(300).nullable().optional(),
+        institution: clampedString(200).pipe(z.string().min(1)),
+        degree: clampedString(200).pipe(z.string().min(1)),
+        fieldOfStudy: clampedString(160).nullable().optional(),
+        startYear: optionalYear,
+        endYear: optionalYear,
+        highlights: clampedString(600).nullable().optional(),
       })
     )
-    .max(10)
+    .max(12)
     .default([]),
   experiences: z
     .array(
       z.object({
-        company: z.string().trim().min(1).max(160),
-        role: z.string().trim().min(1).max(160),
-        location: z.string().trim().max(120).nullable().optional(),
-        startDate: z.string().trim().max(40).nullable().optional(),
-        endDate: z.string().trim().max(40).nullable().optional(),
+        company: clampedString(200).pipe(z.string().min(1)),
+        role: clampedString(200).pipe(z.string().min(1)),
+        location: clampedString(160).nullable().optional(),
+        startDate: clampedString(60).nullable().optional(),
+        endDate: clampedString(60).nullable().optional(),
         isCurrent: z.boolean().optional().default(false),
-        description: z.string().trim().max(600).nullable().optional(),
-        skillsUsed: z.array(z.string().trim().min(1).max(60)).max(20).optional().default([]),
+        description: clampedString(1500).nullable().optional(),
+        skillsUsed: z.array(clampedTag(80)).max(25).optional().default([]),
       })
     )
-    .max(15)
+    .max(20)
     .default([]),
   projects: z
     .array(
       z.object({
-        title: z.string().trim().min(1).max(160),
-        description: z.string().trim().max(500).nullable().optional(),
-        techStack: z.array(z.string().trim().min(1).max(60)).max(15).optional().default([]),
-        url: z.string().trim().max(300).nullable().optional(),
+        title: clampedString(200).pipe(z.string().min(1)),
+        description: clampedString(1500).nullable().optional(),
+        techStack: z.array(clampedTag(80)).max(20).optional().default([]),
+        url: clampedString(400).nullable().optional(),
       })
     )
-    .max(15)
+    .max(20)
     .default([]),
 });
 

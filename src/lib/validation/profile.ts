@@ -21,7 +21,7 @@ export const experienceInputSchema = z.object({
   startDate: z.string().trim().max(40).nullable().optional(),
   endDate: z.string().trim().max(40).nullable().optional(),
   isCurrent: z.boolean().optional().default(false),
-  description: z.string().trim().max(800).nullable().optional(),
+  description: z.string().trim().max(1500).nullable().optional(),
   skillsUsed: z.array(stringTagSchema).max(20).optional().default([]),
   source: z.enum(["manual", "resume"]).optional().default("manual"),
 });
@@ -29,7 +29,7 @@ export const experienceInputSchema = z.object({
 export const projectInputSchema = z.object({
   id: z.string().uuid().optional(),
   title: z.string().trim().min(1, "Project title is required").max(160),
-  description: z.string().trim().max(600).nullable().optional(),
+  description: z.string().trim().max(1500).nullable().optional(),
   techStack: z.array(stringTagSchema).max(20).optional().default([]),
   url: z.string().trim().max(300).nullable().optional(),
   source: z.enum(["manual", "resume"]).optional().default("manual"),
