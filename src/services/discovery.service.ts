@@ -130,7 +130,7 @@ export async function getRecommendedFounders(
 
   const searchLower = options.search?.trim().toLowerCase() ?? "";
 
-  let scored: FounderRecommendationItem[] = [];
+  const scored: FounderRecommendationItem[] = [];
   for (const founder of allFounders) {
     const startup = startupMap.get(founder.startupId);
     if (!startup) continue;

@@ -14,7 +14,6 @@ import {
   LogOut,
   Menu,
   X,
-  Compass as BrandIcon,
   ListChecks,
 } from "lucide-react";
 import { cn, getInitials } from "@/lib/utils";

@@ -1,7 +1,6 @@
-// Import internal parser directly to avoid pdf-parse's top-level test-file check
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-expect-error pdf-parse/lib/pdf-parse.js has no separate type declaration
-import pdfParse from "pdf-parse/lib/pdf-parse.js";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
 
 export interface PdfParseResult {
   text: string;
@@ -20,10 +19,11 @@ export async function extractTextFromPdfBuffer(
     throw new Error("The uploaded file does not appear to be a valid PDF document.");
   }
 
-  const parsed = (await pdfParse(buffer)) as {
-    text?: string;
-    numpages?: number;
-  };
+  const pdfParse = require("pdf-parse/lib/pdf-parse.js") as (
+    dataBuffer: Uint8Array
+  ) => Promise<{ text?: string; numpages?: number }>;
+
+  const parsed = await pdfParse(Uint8Array.from(buffer));
 
   const normalizedText = (parsed.text ?? "")
     .replace(/\r\n/g, "\n")

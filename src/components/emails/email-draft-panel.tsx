@@ -106,7 +106,7 @@ export function EmailDraftPanel({
       (initialDraft?.length as "short" | "concise" | "detailed") ?? "concise"
     );
     setIsDirty(false);
-  }, [initialDraft?.id]);
+  }, [initialDraft]);
 
   // Debounced autosave when user edits subject/body
   useEffect(() => {
