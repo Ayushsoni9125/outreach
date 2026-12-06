@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -30,6 +30,7 @@ export interface ResumeFileSummary {
 
 export interface ResumeExtractionSummary {
   id: string;
+  resumeFileId?: string;
   provider: string;
   model: string;
   status: "pending_review" | "applied" | "discarded" | "failed";
@@ -59,8 +60,11 @@ export function ResumeUploadPanel({
   );
   const [uploading, setUploading] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<ResumeFileSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const deleteDialogRef = useRef<HTMLDialogElement>(null);
 
   async function handleFileUpload(file: File | null) {
     if (!file) return;
@@ -184,6 +188,43 @@ export function ResumeUploadPanel({
       }
     } catch {
       setError("Failed to generate secure download link.");
+    }
+  }
+
+  function promptDeleteResume(resume: ResumeFileSummary) {
+    setPendingDelete(resume);
+    deleteDialogRef.current?.showModal();
+  }
+
+  async function confirmDeleteResume() {
+    if (!pendingDelete) return;
+    const targetId = pendingDelete.id;
+    setDeletingId(targetId);
+    setError(null);
+    setStatusMessage(null);
+
+    try {
+      const res = await fetch(`/api/resume/${encodeURIComponent(targetId)}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(data?.error || "Failed to delete resume.");
+        return;
+      }
+
+      setResumes((prev) => prev.filter((item) => item.id !== targetId));
+      if (extraction?.resumeFileId === targetId) {
+        setExtraction(null);
+        setDraftData(null);
+      }
+      setStatusMessage(`Removed "${pendingDelete.fileName}".`);
+      deleteDialogRef.current?.close();
+      setPendingDelete(null);
+    } catch {
+      setError("Network error while deleting resume.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -533,6 +574,18 @@ export function ResumeUploadPanel({
                       <Download className="h-3.5 w-3.5" aria-hidden="true" />
                       Download
                     </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      aria-label={`Delete ${r.fileName}`}
+                      disabled={deletingId === r.id}
+                      onClick={() => promptDeleteResume(r)}
+                      className="text-danger hover:border-red-300 hover:bg-danger-soft"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Delete
+                    </Button>
                   </div>
                 </li>
               ))}
@@ -540,6 +593,44 @@ export function ResumeUploadPanel({
           </div>
         ) : null}
       </CardContent>
+
+      <dialog
+        ref={deleteDialogRef}
+        aria-labelledby="delete-resume-title"
+        onClose={() => setPendingDelete(null)}
+        className="m-auto w-[92vw] max-w-md rounded-2xl border border-border bg-surface p-6 text-ink shadow-xl"
+      >
+        <h1 id="delete-resume-title" className="text-base font-semibold text-ink">
+          Delete uploaded resume?
+        </h1>
+        <p className="mt-2 text-sm text-ink-muted">
+          {pendingDelete
+            ? `This will permanently remove "${pendingDelete.fileName}" from your private storage. Existing saved profile fields will not be erased.`
+            : "This will permanently remove the selected resume."}
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button
+            type="button"
+            variant="secondary"
+            autoFocus
+            disabled={Boolean(deletingId)}
+            onClick={() => {
+              deleteDialogRef.current?.close();
+              setPendingDelete(null);
+            }}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            variant="danger"
+            disabled={Boolean(deletingId)}
+            onClick={() => void confirmDeleteResume()}
+          >
+            {deletingId ? "Deleting..." : "Delete Resume"}
+          </Button>
+        </div>
+      </dialog>
     </Card>
   );
 }
