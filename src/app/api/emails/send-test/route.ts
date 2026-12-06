@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminEmail } from "@/lib/auth/admin";
 import { requireAuthenticatedApi } from "@/lib/auth/session";
 import { TestRecipientPolicyError } from "@/lib/email/resend.service";
 import { sendTestEmailSchema } from "@/lib/validation/outreach";
@@ -7,6 +8,13 @@ import { sendTestEmailForDraft } from "@/services/email-draft.service";
 export async function POST(request: Request) {
   const auth = await requireAuthenticatedApi();
   if (!auth.ok) return auth.response;
+
+  if (!isAdminEmail(auth.context.appUser.email)) {
+    return NextResponse.json(
+      { error: "Forbidden: test email delivery is restricted to the workspace admin." },
+      { status: 403 }
+    );
+  }
 
   let body: unknown;
   try {

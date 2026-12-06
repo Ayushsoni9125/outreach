@@ -9,8 +9,6 @@ import {
   Eye,
   Loader2,
   RefreshCw,
-  Send,
-  ShieldCheck,
   Sparkles,
   X,
 } from "lucide-react";
@@ -69,7 +67,6 @@ export function EmailDraftPanel({
   intendedRecipientEmail,
   matchReasons,
   initialDraft,
-  initialTestEvents = [],
   onDraftUpdated,
 }: EmailDraftPanelProps) {
   const [draft, setDraft] = useState<EmailDraftRecord | null>(initialDraft);
@@ -81,12 +78,9 @@ export function EmailDraftPanel({
   const [length, setLength] = useState<"short" | "concise" | "detailed">(
     (initialDraft?.length as "short" | "concise" | "detailed") ?? "concise"
   );
-  const [testEvents, setTestEvents] =
-    useState<EmailTestEventRecord[]>(initialTestEvents);
 
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [sendingTest, setSendingTest] = useState(false);
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -194,53 +188,12 @@ export function EmailDraftPanel({
     }
   }
 
-  async function handleSendTestEmail() {
-    if (!draft) return;
-    setSendingTest(true);
-    setError(null);
-    setNotice(null);
-
-    if (isDirty) {
-      await saveDraftChanges();
-    }
-
-    try {
-      const res = await fetch("/api/emails/send-test", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ draftId: draft.id }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Failed to send test email.");
-        if (data.event) {
-          setTestEvents((prev) => [data.event, ...prev]);
-        }
-        return;
-      }
-      setDraft(data.draft);
-      if (data.event) {
-        setTestEvents((prev) => [data.event, ...prev]);
-      }
-      if (onDraftUpdated) onDraftUpdated(data.draft);
-      setNotice(
-        "Test email sent strictly to your own verification inbox. Founder was NOT marked as contacted."
-      );
-    } catch {
-      setError("Network error while sending test email.");
-    } finally {
-      setSendingTest(false);
-    }
-  }
-
   async function handleCopy() {
     const fullText = `Subject: ${subject}\n\n${body}`;
     await navigator.clipboard.writeText(fullText);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   }
-
-  const latestTestEvent = testEvents[0] ?? null;
 
   return (
     <Card>
@@ -452,15 +405,6 @@ export function EmailDraftPanel({
                   type="button"
                   size="sm"
                   variant="outline"
-                  disabled={saving}
-                  onClick={() => void saveDraftChanges("ready_for_review")}
-                >
-                  Mark Ready for Testing
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
                   onClick={() => void handleCopy()}
                 >
                   {copied ? (
@@ -486,92 +430,17 @@ export function EmailDraftPanel({
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                {latestTestEvent?.status === "failed" ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    disabled={sendingTest}
-                    onClick={() => void handleSendTestEmail()}
-                  >
-                    Retry Test Send
-                  </Button>
+              <p className="text-xs text-ink-muted">
+                You can just copy and send directly to the founder
+                {draft.intendedRecipientEmail ? (
+                  <>
+                    {" "}
+                    (<span className="font-mono text-ink">{draft.intendedRecipientEmail}</span>)
+                  </>
                 ) : null}
-                <Button
-                  type="button"
-                  className="w-full sm:w-auto"
-                  disabled={sendingTest}
-                  onClick={() => void handleSendTestEmail()}
-                >
-                  {sendingTest ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      <span>Sending test...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Send className="h-4 w-4" aria-hidden="true" />
-                      <span>Send Test Email</span>
-                    </>
-                  )}
-                </Button>
-              </div>
+                .
+              </p>
             </div>
-
-            {/* Test-Only Safety Notice */}
-            <div className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-accent-soft/70 px-3.5 py-2.5 text-xs text-accent-ink">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <div>
-                <p className="font-semibold">
-                  Test email — sent only to your own inbox.
-                </p>
-                <p className="mt-0.5 opacity-90">
-                  Real founders are never emailed by this application. Sending a
-                  test email logs a test-send event and does not mark the founder
-                  as contacted.
-                </p>
-              </div>
-            </div>
-
-            {/* Test Send Log */}
-            {testEvents.length > 0 ? (
-              <div className="space-y-1.5">
-                <p className="font-mono text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                  Recent Test Deliveries
-                </p>
-                <ul className="divide-y divide-border rounded-lg border border-border bg-canvas text-xs">
-                  {testEvents.slice(0, 4).map((ev) => (
-                    <li
-                      key={ev.id}
-                      className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-                    >
-                      <span className="text-ink">
-                        {ev.status === "sent"
-                          ? "Delivered to your verified test inbox"
-                          : ev.errorMessage || "Delivery failed"}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <Badge
-                          variant={
-                            ev.status === "sent"
-                              ? "accent"
-                              : ev.status === "rejected"
-                                ? "amber"
-                                : "danger"
-                          }
-                        >
-                          {ev.status}
-                        </Badge>
-                        <span className="font-mono text-[11px] text-ink-muted">
-                          {formatRelativeDate(ev.sentAt ?? ev.createdAt)}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
           </div>
         ) : (
           <p className="text-xs text-ink-muted">
