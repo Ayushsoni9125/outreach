@@ -257,7 +257,7 @@ export function ResumeUploadPanel({
               extracted item before it touches your profile.
             </p>
           </div>
-          <label className="inline-flex h-10 shrink-0 cursor-pointer items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover">
+          <label className="inline-flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-white transition-colors hover:bg-accent-hover sm:w-auto">
             {uploading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -544,7 +544,7 @@ export function ResumeUploadPanel({
               {resumes.map((r) => (
                 <li
                   key={r.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
+                  className="flex flex-col justify-between gap-3 px-3.5 py-3 text-xs sm:flex-row sm:items-center"
                 >
                   <div className="min-w-0">
                     <p className="truncate font-medium text-ink">{r.fileName}</p>
@@ -553,7 +553,7 @@ export function ResumeUploadPanel({
                       {formatDate(r.createdAt)}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge
                       variant={
                         r.parseStatus === "parsed"

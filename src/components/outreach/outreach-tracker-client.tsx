@@ -248,13 +248,118 @@ export function OutreachTrackerClient({
           }
         />
       ) : (
-        <div
-          tabIndex={0}
-          role="region"
-          aria-labelledby="outreach-table-caption"
-          className="table-wrapper rounded-xl border border-border bg-surface shadow-2xs"
-        >
-          <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+        <div>
+          {/* Mobile Stacked Cards (< md) */}
+          <div className="space-y-3 md:hidden">
+            {displayedItems.map((item) => (
+              <article
+                key={`mobile-${item.log.id}`}
+                className="space-y-3 rounded-xl border border-border bg-surface p-4 shadow-2xs"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <Link
+                      href={`/founders/${item.founder.slug}`}
+                      className="block truncate text-base font-semibold text-ink hover:text-accent hover:underline"
+                    >
+                      {item.founder.fullName}
+                    </Link>
+                    <p className="truncate text-xs text-ink-muted">
+                      {item.startup.name} &middot; {item.startup.industry}
+                    </p>
+                  </div>
+                  <span className="shrink-0 font-mono text-[11px] text-ink-muted">
+                    {formatRelativeDate(item.log.lastActivityAt)}
+                  </span>
+                </div>
+
+                <div className="rounded-lg border border-border/70 bg-canvas px-3 py-2">
+                  <p className="truncate text-xs font-medium text-ink">
+                    {item.log.emailSubject || "No subject yet"}
+                  </p>
+                  <p className="truncate font-mono text-[11px] text-ink-muted">
+                    {item.log.intendedRecipient || "Recipient: unknown"}
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div>
+                    <span className="block text-[11px] text-ink-muted">
+                      Test Send
+                    </span>
+                    {item.log.testSendStatus ? (
+                      <Badge
+                        className="mt-1"
+                        variant={
+                          item.log.testSendStatus === "sent"
+                            ? "accent"
+                            : item.log.testSendStatus === "rejected"
+                              ? "amber"
+                              : "danger"
+                        }
+                      >
+                        {item.log.testSendStatus}
+                      </Badge>
+                    ) : (
+                      <span className="mt-1 block text-ink-muted">Not sent</span>
+                    )}
+                  </div>
+                  <div>
+                    <span className="block text-[11px] text-ink-muted">
+                      Follow-up
+                    </span>
+                    {item.log.followUpDate ? (
+                      <span className="mt-1 inline-flex items-center gap-1 font-mono text-ink">
+                        <Calendar className="h-3 w-3 text-accent" aria-hidden="true" />
+                        {formatDate(item.log.followUpDate)}
+                      </span>
+                    ) : (
+                      <span className="mt-1 block text-ink-muted">—</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-2 border-t border-border/70 pt-3 sm:flex-row sm:items-center">
+                  <Select
+                    aria-label={`Update status for ${item.founder.fullName}`}
+                    value={item.log.status}
+                    disabled={savingId === item.log.id}
+                    onChange={(e) =>
+                      void updateRow(item.log.id, {
+                        status: e.target.value as OutreachStatus,
+                      })
+                    }
+                    className="h-10 flex-1 text-xs"
+                  >
+                    {OUTREACH_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {OUTREACH_STATUS_LABELS[st]}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button
+                    type="button"
+                    size="md"
+                    variant="secondary"
+                    className="w-full sm:w-auto"
+                    onClick={() => openInspector(item)}
+                  >
+                    <StickyNote className="h-3.5 w-3.5" aria-hidden="true" />
+                    Notes &amp; Log
+                  </Button>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          {/* Desktop Semantic Table (>= md) */}
+          <div
+            tabIndex={0}
+            role="region"
+            aria-labelledby="outreach-table-caption"
+            className="table-wrapper hidden rounded-xl border border-border bg-surface shadow-2xs md:block"
+          >
+            <table className="w-full min-w-[820px] border-collapse text-left text-sm">
             <caption id="outreach-table-caption" className="visually-hidden">
               Outreach tracking table for founder drafts, test sends, and statuses
             </caption>
@@ -382,6 +487,7 @@ export function OutreachTrackerClient({
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 

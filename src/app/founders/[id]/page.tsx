@@ -94,7 +94,7 @@ export default async function FounderDetailPage({
               </div>
             </div>
 
-            <div className="shrink-0 rounded-xl border border-emerald-200 bg-accent-soft px-4 py-2.5 text-center">
+            <div className="shrink-0 self-start rounded-xl border border-emerald-200 bg-accent-soft px-4 py-2.5 text-center sm:self-auto">
               <span className="block font-mono text-2xl font-semibold leading-none text-accent">
                 {match.score}
               </span>

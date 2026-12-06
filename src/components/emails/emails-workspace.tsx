@@ -94,7 +94,7 @@ export function EmailsWorkspace({
             <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-ink-muted">
               Saved Drafts ({drafts.length})
             </p>
-            <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+            <div className="max-h-72 divide-y divide-border overflow-y-auto rounded-xl border border-border bg-surface lg:max-h-none">
               {drafts.map((item) => {
                 const isSelected = selected?.draft.id === item.draft.id;
                 return (

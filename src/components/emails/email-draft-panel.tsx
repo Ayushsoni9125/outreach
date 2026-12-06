@@ -437,7 +437,7 @@ export function EmailDraftPanel({
             </div>
 
             {/* Action Toolbar */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4">
+            <div className="flex flex-col gap-3 border-t border-border pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
@@ -486,7 +486,7 @@ export function EmailDraftPanel({
                 </Button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {latestTestEvent?.status === "failed" ? (
                   <Button
                     type="button"
@@ -500,6 +500,7 @@ export function EmailDraftPanel({
                 ) : null}
                 <Button
                   type="button"
+                  className="w-full sm:w-auto"
                   disabled={sendingTest}
                   onClick={() => void handleSendTestEmail()}
                 >

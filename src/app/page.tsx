@@ -121,7 +121,7 @@ export default async function LandingPage() {
                 </a>
               </div>
 
-              <dl className="mt-10 grid max-w-lg grid-cols-3 gap-6 border-t border-border pt-6">
+              <dl className="mt-10 grid max-w-lg grid-cols-2 gap-4 border-t border-border pt-6 sm:grid-cols-3 sm:gap-6">
                 <div>
                   <dt className="text-xs font-medium uppercase tracking-wider text-ink-muted">
                     Startups
