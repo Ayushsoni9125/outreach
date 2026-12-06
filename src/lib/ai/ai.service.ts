@@ -44,14 +44,26 @@ export function extractJsonObject(rawText: string): unknown {
   const fenced = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenced ? fenced[1].trim() : trimmed;
 
+  const tryParse = (input: string) => {
+    try {
+      return JSON.parse(input);
+    } catch {
+      // Repair unescaped newlines/tabs inside JSON string literals produced by small 3B models
+      const repaired = input.replace(/"(?:\\.|[^"\\])*"/g, (match) =>
+        match.replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t")
+      );
+      return JSON.parse(repaired);
+    }
+  };
+
   try {
-    return JSON.parse(candidate);
+    return tryParse(candidate);
   } catch {
     const firstBrace = candidate.indexOf("{");
     const lastBrace = candidate.lastIndexOf("}");
     if (firstBrace !== -1 && lastBrace > firstBrace) {
       const sliced = candidate.slice(firstBrace, lastBrace + 1);
-      return JSON.parse(sliced);
+      return tryParse(sliced);
     }
     throw new Error("Model output did not contain a valid JSON object.");
   }

@@ -85,13 +85,14 @@ export function buildColdEmailPrompt(input: ColdEmailPromptInput): string {
           .join("\n")
       : "None listed";
 
-  return `Draft a personalized cold email with the following verified inputs.
+  return `Write a cold email FROM ${input.candidate.fullName} TO ${input.founder.fullName} (${input.founder.role} at ${input.startup.name}).
+IMPORTANT: Address the greeting to ${input.founder.fullName.split(/\s+/)[0]} and sign the closing with ${input.candidate.fullName}. Do not use placeholders like [Your Name].
 
 STYLE CONTROLS:
 - Tone: ${input.tone} (${TONE_GUIDANCE[input.tone]})
 - Length: ${input.length} (${LENGTH_GUIDANCE[input.length]})
 
-CANDIDATE:
+SENDER (the candidate writing this email):
 - Name: ${input.candidate.fullName}
 - Headline: ${input.candidate.headline || "Not specified"}
 - Education: ${
@@ -103,8 +104,9 @@ CANDIDATE:
 - Experience:\n${expText}
 - Projects:\n${projText}
 
-FOUNDER & STARTUP:
-- Founder: ${input.founder.fullName}, ${input.founder.role} at ${input.startup.name}
+RECIPIENT (the founder receiving this email):
+- Name: ${input.founder.fullName}
+- Role: ${input.founder.role} at ${input.startup.name}
 - Startup: ${input.startup.name} (${input.startup.industry}, ${input.startup.headquarters}${
     input.startup.fundingStage ? `, ${input.startup.fundingStage}` : ""
   })

@@ -59,13 +59,20 @@ export class CloudflareGatewayProvider implements AiProvider {
 
     const payload = (await response.json().catch(() => null)) as {
       success?: boolean;
-      text?: string;
-      result?: { response?: string };
+      text?: unknown;
+      result?: { response?: unknown };
       error?: string;
     } | null;
 
-    const text = payload?.text ?? payload?.result?.response;
-    if (!payload || payload.success === false || !text || typeof text !== "string") {
+    const rawText = payload?.text ?? payload?.result?.response;
+    const text =
+      typeof rawText === "string"
+        ? rawText
+        : rawText && typeof rawText === "object"
+          ? JSON.stringify(rawText)
+          : null;
+
+    if (!payload || payload.success === false || !text) {
       throw new AiProviderError(
         payload?.error || "Cloudflare AI gateway returned an invalid response.",
         this.name,
