@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+
+export const maxDuration = 60;
 import { eq } from "drizzle-orm";
 import { requireAuthenticatedApi } from "@/lib/auth/session";
 import { extractStructuredResumeWithAi } from "@/lib/ai/ai.service";

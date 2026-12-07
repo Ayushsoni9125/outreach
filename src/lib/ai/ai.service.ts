@@ -166,11 +166,20 @@ export function normalizeAiResumePayload(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
   const obj = raw as Record<string, unknown>;
 
-  const rawEdus = Array.isArray(obj.educations) ? obj.educations : [];
+  const rawEdus = Array.isArray(obj.educations)
+    ? obj.educations
+    : Array.isArray(obj.education)
+      ? obj.education
+      : [];
   const educations = rawEdus
     .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
     .map((e) => ({
-      institution: typeof e.institution === "string" ? e.institution.trim() : "",
+      institution:
+        typeof e.institution === "string"
+          ? e.institution.trim()
+          : typeof e.school === "string"
+            ? e.school.trim()
+            : "",
       degree:
         typeof e.degree === "string" && e.degree.trim()
           ? e.degree.trim()
@@ -182,12 +191,21 @@ export function normalizeAiResumePayload(raw: unknown): unknown {
     }))
     .filter((e) => e.institution.length > 0);
 
-  const rawExps = Array.isArray(obj.experiences) ? obj.experiences : [];
+  const rawExps = Array.isArray(obj.experiences)
+    ? obj.experiences
+    : Array.isArray(obj.experience)
+      ? obj.experience
+      : [];
   const experiences = rawExps
     .filter((e): e is Record<string, unknown> => Boolean(e && typeof e === "object"))
     .map((e) => ({
       company: typeof e.company === "string" ? e.company.trim() : "",
-      role: typeof e.role === "string" && e.role.trim() ? e.role.trim() : "Role",
+      role:
+        typeof e.role === "string" && e.role.trim()
+          ? e.role.trim()
+          : typeof e.title === "string" && e.title.trim()
+            ? e.title.trim()
+            : "Role",
       location: typeof e.location === "string" ? e.location.trim() || null : null,
       startDate: typeof e.startDate === "string" ? e.startDate.trim() || null : null,
       endDate: typeof e.endDate === "string" ? e.endDate.trim() || null : null,
@@ -201,20 +219,35 @@ export function normalizeAiResumePayload(raw: unknown): unknown {
   const projects = rawProjects
     .filter((p): p is Record<string, unknown> => Boolean(p && typeof p === "object"))
     .map((p) => ({
-      title: typeof p.title === "string" ? p.title.trim() : "",
+      title:
+        typeof p.title === "string"
+          ? p.title.trim()
+          : typeof p.name === "string"
+            ? p.name.trim()
+            : "",
       description: typeof p.description === "string" ? p.description.trim() || null : null,
-      techStack: toStringArray(p.techStack),
+      techStack: toStringArray(p.techStack ?? p.technologies),
       url: typeof p.url === "string" && /^https?:\/\//i.test(p.url.trim()) ? p.url.trim() : null,
     }))
     .filter((p) => p.title.length > 0);
 
   return {
-    fullName: typeof obj.fullName === "string" ? obj.fullName.trim() || null : null,
+    fullName:
+      typeof obj.fullName === "string"
+        ? obj.fullName.trim() || null
+        : typeof obj.name === "string"
+          ? obj.name.trim() || null
+          : null,
     email: typeof obj.email === "string" ? obj.email.trim() || null : null,
     phone: typeof obj.phone === "string" ? obj.phone.trim() || null : null,
     headline: typeof obj.headline === "string" ? obj.headline.trim() || null : null,
-    bio: typeof obj.bio === "string" ? obj.bio.trim() || null : null,
-    technicalSkills: toStringArray(obj.technicalSkills),
+    bio:
+      typeof obj.bio === "string"
+        ? obj.bio.trim() || null
+        : typeof obj.summary === "string"
+          ? obj.summary.trim() || null
+          : null,
+    technicalSkills: toStringArray(obj.technicalSkills ?? obj.skills),
     nonTechnicalSkills: toStringArray(obj.nonTechnicalSkills),
     interests: toStringArray(obj.interests),
     achievements: toStringArray(obj.achievements),
@@ -428,7 +461,7 @@ export async function extractStructuredResumeWithAi(
           jsonMode: true,
           temperature: attempt === 0 ? 0.1 : 0,
           maxTokens: 2500,
-          timeoutMs: 45000,
+          timeoutMs: 18000,
         });
 
         const parsedJson = extractJsonObject(result.text);
