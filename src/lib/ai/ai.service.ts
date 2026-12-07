@@ -257,44 +257,60 @@ export function buildDeterministicResumeFallback(
     }
   }
 
-  // Split into sections by common resume headings
+  // Split into sections by common resume headings (exact or inline)
   const sectionHeaderRe =
-    /^(summary|professional summary|about|profile|objective|education|experience|work experience|internships|projects|skills|technical skills|achievements|awards|certifications)\b[:\s-]*$/i;
+    /^(summary|professional summary|about me|about|profile|objective|career objective|education|academic background|experience|work experience|internship experience|internships|projects|personal projects|key projects|skills|technical skills|core competencies|achievements|awards|honors|certifications)\b[:\s|-]*$/i;
+  const inlineHeaderRe =
+    /^(summary|professional summary|profile|objective|education|experience|work experience|internships|projects|skills|technical skills|achievements|certifications)\s+(.{12,})$/i;
+
+  const normalizeSectionKey = (rawKey: string) => {
+    const k = rawKey.toLowerCase().replace(/[:\s|-]+$/, "");
+    if (k.includes("summary") || k === "profile" || k === "about" || k === "about me" || k.includes("objective")) {
+      return "summary";
+    }
+    if (k.includes("education") || k.includes("academic")) return "education";
+    if (k.includes("experience") || k.includes("internship")) return "experience";
+    if (k.includes("project")) return "projects";
+    if (k.includes("skill") || k.includes("competenc")) return "skills";
+    if (k.includes("achiev") || k.includes("award") || k.includes("honor") || k.includes("certif")) {
+      return "achievements";
+    }
+    return k;
+  };
+
   const sections = new Map<string, string[]>();
   let currentSection = "header";
   sections.set(currentSection, []);
 
   for (const line of lines) {
-    // Also detect inline "Summary ..." at start of a line
-    const inlineSummary = line.match(/^(summary|professional summary|profile|objective)\s+(.{25,})$/i);
-    if (inlineSummary) {
-      currentSection = "summary";
-      if (!sections.has("summary")) sections.set("summary", []);
-      sections.get("summary")!.push(inlineSummary[2].trim());
-      continue;
-    }
-
     if (sectionHeaderRe.test(line)) {
-      const key = line.toLowerCase().replace(/[:\s-]+$/, "");
-      currentSection = key;
+      currentSection = normalizeSectionKey(line);
       if (!sections.has(currentSection)) sections.set(currentSection, []);
       continue;
     }
+
+    const inlineMatch = line.match(inlineHeaderRe);
+    if (inlineMatch) {
+      currentSection = normalizeSectionKey(inlineMatch[1]);
+      if (!sections.has(currentSection)) sections.set(currentSection, []);
+      sections.get(currentSection)!.push(inlineMatch[2].trim());
+      continue;
+    }
+
     sections.get(currentSection)!.push(line);
   }
 
-  const summaryLines =
-    sections.get("summary") ||
-    sections.get("professional summary") ||
-    sections.get("profile") ||
-    sections.get("about") ||
-    sections.get("objective") ||
-    [];
+  const summaryLines = sections.get("summary") || [];
 
   const bio =
     summaryLines.length > 0
       ? summaryLines.join(" ").replace(/\s+/g, " ").trim().slice(0, 600)
-      : null;
+      : lines
+          .slice(1, 5)
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 400) || null;
 
   const lower = cleaned.toLowerCase();
   const technicalSkills = KNOWN_SKILLS.filter((skill) => {
@@ -323,11 +339,7 @@ export function buildDeterministicResumeFallback(
     };
   });
 
-  const expLines =
-    sections.get("experience") ||
-    sections.get("work experience") ||
-    sections.get("internships") ||
-    [];
+  const expLines = sections.get("experience") || [];
   const experiences =
     expLines.length > 0
       ? [
@@ -357,11 +369,7 @@ export function buildDeterministicResumeFallback(
         ]
       : [];
 
-  const achievementLines =
-    sections.get("achievements") ||
-    sections.get("awards") ||
-    sections.get("certifications") ||
-    [];
+  const achievementLines = sections.get("achievements") || [];
 
   return extractedResumeSchema.parse({
     fullName,
@@ -401,34 +409,41 @@ export async function extractStructuredResumeWithAi(
       ? cleaned.slice(0, MAX_RESUME_TEXT_CHARS)
       : cleaned;
 
-  const provider = providerOverride ?? getConfiguredAiProvider();
+  let provider: AiProvider | null = null;
+  try {
+    provider = providerOverride ?? getConfiguredAiProvider();
+  } catch {
+    provider = null;
+  }
 
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const result = await provider.complete({
-        system: RESUME_EXTRACTION_SYSTEM_PROMPT,
-        prompt:
-          attempt === 0
-            ? buildResumeExtractionPrompt(truncated)
-            : `${buildResumeExtractionPrompt(truncated.slice(0, 9000))}\n\nIMPORTANT: Return ONLY a single valid minified JSON object. Do not include markdown or trailing text.`,
-        jsonMode: true,
-        temperature: attempt === 0 ? 0.1 : 0,
-        maxTokens: 2500,
-        timeoutMs: 45000,
-      });
+  if (provider) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const result = await provider.complete({
+          system: RESUME_EXTRACTION_SYSTEM_PROMPT,
+          prompt:
+            attempt === 0
+              ? buildResumeExtractionPrompt(truncated)
+              : `${buildResumeExtractionPrompt(truncated.slice(0, 9000))}\n\nIMPORTANT: Return ONLY a single valid minified JSON object. Do not include markdown or trailing text.`,
+          jsonMode: true,
+          temperature: attempt === 0 ? 0.1 : 0,
+          maxTokens: 2500,
+          timeoutMs: 45000,
+        });
 
-      const parsedJson = extractJsonObject(result.text);
-      const normalized = normalizeAiResumePayload(parsedJson);
-      const validated = extractedResumeSchema.safeParse(normalized);
-      if (validated.success) {
-        return {
-          data: validated.data,
-          provider: result.provider,
-          model: result.model,
-        };
+        const parsedJson = extractJsonObject(result.text);
+        const normalized = normalizeAiResumePayload(parsedJson);
+        const validated = extractedResumeSchema.safeParse(normalized);
+        if (validated.success) {
+          return {
+            data: validated.data,
+            provider: result.provider,
+            model: result.model,
+          };
+        }
+      } catch {
+        // Retry once, then fall back to deterministic parser if AI output is malformed
       }
-    } catch {
-      // Retry once, then fall back to deterministic parser if AI output is malformed
     }
   }
 
