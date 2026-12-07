@@ -461,7 +461,7 @@ export async function extractStructuredResumeWithAi(
           jsonMode: true,
           temperature: attempt === 0 ? 0.1 : 0,
           maxTokens: 2500,
-          timeoutMs: 18000,
+          timeoutMs: provider.name === "cloudflare" ? 18000 : 35000,
         });
 
         const parsedJson = extractJsonObject(result.text);
