@@ -76,6 +76,31 @@ async function getCandidateMatchProfile(
   };
 }
 
+const DIRECTORY_CACHE_TTL_MS = 60_000;
+let directoryCache: {
+  expiresAt: number;
+  founders: Array<typeof schema.founders.$inferSelect>;
+  startups: Array<typeof schema.startups.$inferSelect>;
+} | null = null;
+
+export async function getCachedDirectory() {
+  const now = Date.now();
+  if (directoryCache && directoryCache.expiresAt > now) {
+    return directoryCache;
+  }
+  const db = getDb();
+  const [founders, startups] = await Promise.all([
+    db.select().from(schema.founders),
+    db.select().from(schema.startups),
+  ]);
+  directoryCache = {
+    expiresAt: now + DIRECTORY_CACHE_TTL_MS,
+    founders,
+    startups,
+  };
+  return directoryCache;
+}
+
 export async function getRecommendedFounders(
   userId: string,
   options: DiscoveryQueryOptions = {}
@@ -84,11 +109,10 @@ export async function getRecommendedFounders(
   const page = Math.max(1, options.page ?? 1);
   const pageSize = Math.min(50, Math.max(1, options.pageSize ?? 12));
 
-  const [candidate, allFounders, allStartups, savedRows, draftRows, outreachRows] =
+  const [candidate, directory, savedRows, draftRows, outreachRows] =
     await Promise.all([
       getCandidateMatchProfile(userId),
-      db.select().from(schema.founders),
-      db.select().from(schema.startups),
+      getCachedDirectory(),
       db
         .select()
         .from(schema.savedFounders)
@@ -103,6 +127,8 @@ export async function getRecommendedFounders(
         .from(schema.outreachLogs)
         .where(eq(schema.outreachLogs.userId, userId)),
     ]);
+
+  const { founders: allFounders, startups: allStartups } = directory;
 
   const startupMap = new Map(allStartups.map((s) => [s.id, s]));
   const savedSet = new Set(savedRows.map((r) => r.founderId));

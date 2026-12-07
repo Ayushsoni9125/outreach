@@ -1,6 +1,6 @@
 import { count, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
-import { getRecommendedFounders } from "./discovery.service";
+import { getCachedDirectory, getRecommendedFounders } from "./discovery.service";
 
 export async function getDashboardDataForUser(userId: string) {
   const db = getDb();
@@ -11,7 +11,7 @@ export async function getDashboardDataForUser(userId: string) {
     [draftCount],
     [testSentCount],
     [outreachCount],
-    [totalFoundersCount],
+    directory,
     recentLogs,
     topRecs,
   ] = await Promise.all([
@@ -34,7 +34,7 @@ export async function getDashboardDataForUser(userId: string) {
       .select({ value: count() })
       .from(schema.outreachLogs)
       .where(eq(schema.outreachLogs.userId, userId)),
-    db.select({ value: count() }).from(schema.founders),
+    getCachedDirectory(),
     db
       .select()
       .from(schema.outreachLogs)
@@ -44,12 +44,9 @@ export async function getDashboardDataForUser(userId: string) {
     getRecommendedFounders(userId, { page: 1, pageSize: 4, sort: "score" }),
   ]);
 
-  const [founders, startups] = await Promise.all([
-    db.select().from(schema.founders),
-    db.select().from(schema.startups),
-  ]);
-  const founderMap = new Map(founders.map((f) => [f.id, f]));
-  const startupMap = new Map(startups.map((s) => [s.id, s]));
+  const founderMap = new Map(directory.founders.map((f) => [f.id, f]));
+  const startupMap = new Map(directory.startups.map((s) => [s.id, s]));
+  const totalFoundersCount = { value: directory.founders.length };
 
   const recentActivities = recentLogs
     .map((log) => {
@@ -85,11 +82,11 @@ export async function getDashboardDataForUser(userId: string) {
       done: (draftCount?.value ?? 0) > 0,
     },
     {
-      title: "Send a sandboxed test email to your inbox",
+      title: "Copy your draft and reach out to founders",
       description:
-        "Verify formatting and tone safely via Resend before real-world outreach.",
+        "Review your personalized email, copy it, and send directly to the founder's inbox.",
       href: "/emails",
-      done: (testSentCount?.value ?? 0) > 0,
+      done: (outreachCount?.value ?? 0) > 0,
     },
   ];
 
