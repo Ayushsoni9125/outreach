@@ -5,7 +5,7 @@ STRICT ACCURACY & FORMAT RULES:
 1. NEVER invent, infer, or fabricate companies, roles, degrees, dates, skills, projects, emails, phone numbers, or achievements not explicitly written in the resume text.
 2. If a field is missing, return null (scalar) or [] (array).
 3. Put the candidate's Summary / Objective / Profile paragraph into "bio", and a concise 3-8 word role/student tagline from the resume into "headline".
-4. Extract ALL educations, experiences/internships, projects, technicalSkills, and achievements explicitly listed.
+4. Extract ALL educations, experiences/internships, projects, technicalSkills, and achievements explicitly listed. For EVERY project and experience, ALWAYS populate "description" from its bullet points/text in the resume (never leave "description" null when bullets exist) and populate "techStack" / "skillsUsed" with the technologies mentioned.
 5. Output ONLY a single valid JSON object starting with { and ending with }. Never output markdown, bold text, headings, or prose.`;
 
 export function buildResumeExtractionPrompt(resumeText: string): string {

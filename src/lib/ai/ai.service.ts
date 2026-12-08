@@ -162,6 +162,18 @@ function toYearOrNull(val: unknown): number | null {
   return null;
 }
 
+function toDescriptionString(val: unknown): string | null {
+  if (typeof val === "string") return val.trim() || null;
+  if (Array.isArray(val)) {
+    const joined = val
+      .map((item) => (typeof item === "string" ? item.trim() : ""))
+      .filter(Boolean)
+      .join(" ");
+    return joined || null;
+  }
+  return null;
+}
+
 export function normalizeAiResumePayload(raw: unknown): unknown {
   if (!raw || typeof raw !== "object") return raw;
   const obj = raw as Record<string, unknown>;
@@ -210,8 +222,8 @@ export function normalizeAiResumePayload(raw: unknown): unknown {
       startDate: typeof e.startDate === "string" ? e.startDate.trim() || null : null,
       endDate: typeof e.endDate === "string" ? e.endDate.trim() || null : null,
       isCurrent: Boolean(e.isCurrent),
-      description: typeof e.description === "string" ? e.description.trim() || null : null,
-      skillsUsed: toStringArray(e.skillsUsed),
+      description: toDescriptionString(e.description ?? e.bullets ?? e.details ?? e.summary ?? e.highlights),
+      skillsUsed: toStringArray(e.skillsUsed ?? e.technologies ?? e.techStack),
     }))
     .filter((e) => e.company.length > 0);
 
@@ -225,8 +237,8 @@ export function normalizeAiResumePayload(raw: unknown): unknown {
           : typeof p.name === "string"
             ? p.name.trim()
             : "",
-      description: typeof p.description === "string" ? p.description.trim() || null : null,
-      techStack: toStringArray(p.techStack ?? p.technologies),
+      description: toDescriptionString(p.description ?? p.bullets ?? p.details ?? p.summary ?? p.highlights),
+      techStack: toStringArray(p.techStack ?? p.technologies ?? p.skills),
       url: typeof p.url === "string" && /^https?:\/\//i.test(p.url.trim()) ? p.url.trim() : null,
     }))
     .filter((p) => p.title.length > 0);
