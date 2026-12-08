@@ -586,15 +586,26 @@ export async function formalizeProfileTextWithAi(
 
       const result = await provider.complete({
         system:
-          "You rewrite informal candidate profile notes into crisp, formal, professional language. STRICT RULE: Preserve ALL original facts, technologies, company names, metrics, and main keywords exactly—never invent new skills, companies, or claims. Return ONLY the rewritten text with no quotes, labels, or commentary.",
-        prompt: `Rewrite this informal ${field} text into ${lengthHint}, keeping all main keywords and facts:\n\n${trimmed}`,
-        jsonMode: false,
+          'You rewrite informal candidate profile notes into crisp, formal, professional language. STRICT RULE: Preserve ALL original facts, technologies, company names, metrics, and main keywords exactly—never invent new skills, companies, or claims. Return ONLY valid JSON: {"text": "..."} with no markdown or preamble.',
+        prompt: `Rewrite this informal ${field} text into ${lengthHint}, keeping all main keywords and facts. Return ONLY {"text":"..."}:\n\n${trimmed}`,
+        jsonMode: true,
         temperature: 0.2,
-        maxTokens: 300,
+        maxTokens: 350,
         timeoutMs: provider.name === "cloudflare" ? 15000 : 25000,
       });
 
-      const out = result.text
+      let out = result.text;
+      try {
+        const parsed = extractJsonObject(result.text) as { text?: unknown };
+        if (typeof parsed?.text === "string" && parsed.text.trim()) {
+          out = parsed.text;
+        }
+      } catch {
+        // Fallback to stripping any chatty preamble lines
+      }
+
+      out = out
+        .replace(/^(?:here(?:'s| is)|sure[,!]?\s*here(?:'s| is)|below is)[^\n:]*:\s*/i, "")
         .replace(/^["'`]+|["'`]+$/g, "")
         .replace(/^(Rewritten|Formal|Output)\s*:\s*/i, "")
         .trim();
