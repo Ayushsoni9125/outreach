@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AlertCircle, CheckCircle2, Plus, Save, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/input";
@@ -38,6 +38,26 @@ export function ProfileEditor({ initialData }: ProfileEditorProps) {
   const [form, setForm] = useState<ProfileFormState>(() =>
     buildProfileFormState(initialData)
   );
+  const [formalizingField, setFormalizingField] = useState<"headline" | "bio" | null>(null);
+
+  async function handleFormalize(field: "headline" | "bio") {
+    const raw = form[field].trim();
+    if (raw.length < 3) return;
+    setFormalizingField(field);
+    try {
+      const res = await fetch("/api/ai/formalize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: raw, field }),
+      });
+      const data = await res.json();
+      if (res.ok && data.formalizedText) {
+        setForm((prev) => ({ ...prev, [field]: data.formalizedText }));
+      }
+    } finally {
+      setFormalizingField(null);
+    }
+  }
   const [completion, setCompletion] = useState<number>(
     initialData.profile?.completionPercentage ?? 0
   );
@@ -174,9 +194,24 @@ export function ProfileEditor({ initialData }: ProfileEditorProps) {
               />
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="prof-headline" className="block text-sm font-medium text-ink">
-                Headline
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="prof-headline" className="block text-sm font-medium text-ink">
+                  Headline
+                </label>
+                <button
+                  type="button"
+                  disabled={formalizingField === "headline" || form.headline.trim().length < 3}
+                  onClick={() => void handleFormalize("headline")}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline disabled:opacity-40 cursor-pointer"
+                >
+                  {formalizingField === "headline" ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  Formalize with AI
+                </button>
+              </div>
               <Input
                 id="prof-headline"
                 value={form.headline}
@@ -184,9 +219,24 @@ export function ProfileEditor({ initialData }: ProfileEditorProps) {
               />
             </div>
             <div className="space-y-1.5 sm:col-span-2">
-              <label htmlFor="prof-bio" className="block text-sm font-medium text-ink">
-                Bio
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="prof-bio" className="block text-sm font-medium text-ink">
+                  Bio
+                </label>
+                <button
+                  type="button"
+                  disabled={formalizingField === "bio" || form.bio.trim().length < 3}
+                  onClick={() => void handleFormalize("bio")}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-accent hover:underline disabled:opacity-40 cursor-pointer"
+                >
+                  {formalizingField === "bio" ? (
+                    <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                  )}
+                  Formalize with AI
+                </button>
+              </div>
               <Textarea
                 id="prof-bio"
                 value={form.bio}

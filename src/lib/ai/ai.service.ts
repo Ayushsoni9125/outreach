@@ -534,6 +534,90 @@ export function buildDeterministicEmailFallback(
   return { subject: subject.slice(0, 150), body };
 }
 
+export type FormalizeField = "headline" | "bio" | "experience" | "project";
+
+export function deterministicFormalizeFallback(text: string): string {
+  const cleaned = text
+    .replace(/\b(kinda|sorta|pretty much|basically|literally|honestly|tbh|lol)\b/gi, "")
+    .replace(/\bwanna\b/gi, "want to")
+    .replace(/\bgonna\b/gi, "going to")
+    .replace(/\bstuff\b/gi, "work")
+    .replace(/\bthings\b/gi, "initiatives")
+    .replace(/\bi\b/g, "I")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!cleaned) return "";
+  const capitalized = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+  return /[.!?]$/.test(capitalized) ? capitalized : `${capitalized}.`;
+}
+
+export async function formalizeProfileTextWithAi(
+  rawText: string,
+  field: FormalizeField,
+  providerOverride?: AiProvider
+): Promise<{
+  formalizedText: string;
+  provider: string;
+  model: string;
+}> {
+  const trimmed = rawText.trim().slice(0, 2000);
+  if (trimmed.length < 3) {
+    return {
+      formalizedText: trimmed,
+      provider: "deterministic_fallback",
+      model: "deterministic-formalizer",
+    };
+  }
+
+  let provider: AiProvider | null = null;
+  try {
+    provider = providerOverride ?? getConfiguredAiProvider();
+  } catch {
+    provider = null;
+  }
+
+  if (provider) {
+    try {
+      const lengthHint =
+        field === "headline"
+          ? "one crisp, professional 6-14 word headline without trailing period"
+          : "1-3 concise, formal, recruiter- and founder-ready sentences";
+
+      const result = await provider.complete({
+        system:
+          "You rewrite informal candidate profile notes into crisp, formal, professional language. STRICT RULE: Preserve ALL original facts, technologies, company names, metrics, and main keywords exactly—never invent new skills, companies, or claims. Return ONLY the rewritten text with no quotes, labels, or commentary.",
+        prompt: `Rewrite this informal ${field} text into ${lengthHint}, keeping all main keywords and facts:\n\n${trimmed}`,
+        jsonMode: false,
+        temperature: 0.2,
+        maxTokens: 300,
+        timeoutMs: provider.name === "cloudflare" ? 15000 : 25000,
+      });
+
+      const out = result.text
+        .replace(/^["'`]+|["'`]+$/g, "")
+        .replace(/^(Rewritten|Formal|Output)\s*:\s*/i, "")
+        .trim();
+
+      if (out.length >= 3) {
+        return {
+          formalizedText: out,
+          provider: result.provider,
+          model: result.model,
+        };
+      }
+    } catch {
+      // Fall back cleanly to deterministic formalizer
+    }
+  }
+
+  return {
+    formalizedText: deterministicFormalizeFallback(trimmed),
+    provider: "deterministic_fallback",
+    model: "deterministic-formalizer",
+  };
+}
+
 export async function generateColdEmailWithAi(
   input: ColdEmailPromptInput,
   providerOverride?: AiProvider
