@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { motion } from "framer-motion";
 import {
   LayoutDashboard,
   Compass,
@@ -74,20 +75,28 @@ export function AppShell({ user, children }: AppShellProps) {
                 onClick={() => setMobileNavOpen(false)}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150",
+                  "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150",
                   active
-                    ? "bg-accent-soft text-accent-ink shadow-[inset_3px_0_0_var(--color-accent)]"
-                    : "text-ink-muted hover:bg-surface-muted/80 hover:text-ink"
+                    ? "text-accent-ink"
+                    : "text-ink-muted hover:bg-surface-muted/70 hover:text-ink"
                 )}
               >
+                {active ? (
+                  <motion.span
+                    layoutId="sidebar-active-pill"
+                    transition={{ type: "spring", stiffness: 380, damping: 32 }}
+                    className="absolute inset-0 rounded-lg bg-accent-soft shadow-[inset_3px_0_0_var(--color-accent)]"
+                    aria-hidden="true"
+                  />
+                ) : null}
                 <Icon
                   className={cn(
-                    "h-4 w-4 shrink-0",
+                    "relative z-10 h-4 w-4 shrink-0",
                     active ? "text-accent" : "text-ink-muted"
                   )}
                   aria-hidden="true"
                 />
-                <span>{item.label}</span>
+                <span className="relative z-10">{item.label}</span>
               </Link>
             );
           })}

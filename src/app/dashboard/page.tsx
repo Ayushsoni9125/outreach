@@ -17,6 +17,7 @@ import { formatRelativeDate, getInitials } from "@/lib/utils";
 import { AppShell } from "@/components/layout/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { FadeIn, StaggerContainer, StaggerItem } from "@/components/ui/motion";
 
 export const metadata = {
   title: "Dashboard",
@@ -88,33 +89,34 @@ export default async function DashboardPage() {
         </div>
 
         {/* Metrics Grid */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StaggerContainer className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {statCards.map((card) => {
             const Icon = card.icon;
             return (
-              <Link
-                key={card.label}
-                href={card.href}
-                className="group rounded-2xl border border-border/90 bg-surface p-5 shadow-[0_1px_3px_rgba(22,24,26,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[0_6px_18px_-10px_rgba(22,24,26,0.12)]"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-ink-muted">
-                    {card.label}
-                  </span>
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-ink-muted transition-colors group-hover:bg-accent-soft group-hover:text-accent">
-                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  </span>
-                </div>
-                <p className="mt-3 font-mono text-2xl font-semibold text-ink">
-                  {card.value}
-                </p>
-                <p className="mt-1 text-xs text-ink-muted">{card.sub}</p>
-              </Link>
+              <StaggerItem key={card.label}>
+                <Link
+                  href={card.href}
+                  className="group block rounded-2xl border border-border/90 bg-surface p-5 shadow-[0_1px_3px_rgba(22,24,26,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[0_6px_18px_-10px_rgba(22,24,26,0.12)]"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-ink-muted">
+                      {card.label}
+                    </span>
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-surface-muted text-ink-muted transition-colors group-hover:bg-accent-soft group-hover:text-accent">
+                      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                  <p className="mt-3 font-mono text-2xl font-semibold text-ink">
+                    {card.value}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-muted">{card.sub}</p>
+                </Link>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerContainer>
 
-        <div className="grid gap-6 lg:grid-cols-12">
+        <FadeIn delay={0.08} className="grid gap-6 lg:grid-cols-12">
           {/* Top Recommendations */}
           <Card className="lg:col-span-7">
             <CardHeader>
@@ -225,7 +227,7 @@ export default async function DashboardPage() {
               ))}
             </CardContent>
           </Card>
-        </div>
+        </FadeIn>
 
         {/* Recent Activity */}
         <Card>
@@ -237,7 +239,7 @@ export default async function DashboardPage() {
                   Recent Outreach Activity
                 </CardTitle>
                 <CardDescription>
-                  Live log of email drafts, sandboxed test sends, and outreach updates.
+                  Live log of email drafts and outreach updates.
                 </CardDescription>
               </div>
               <Link
